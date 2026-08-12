@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { createClient } from "@/lib/supabase/client";
 import {
   ARCHIVE_PERMISSIONS,
   CONTACT_PREFERENCES,
@@ -234,32 +233,22 @@ export default function ApplicationsPage() {
   const fetchApplications = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const supabase = createClient();
 
-    const [guestResult, memberResult] = await Promise.all([
-      supabase
-        .from("instructor_application_submissions")
-        .select("*")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("profiles")
-        .select("*")
-        .not("instructor_application_status", "is", null)
-        .order("applied_at", { ascending: false }),
-    ]);
+    const response = await fetch("/api/admin/applications");
+    const data = await response.json().catch(() => ({}));
 
-    if (guestResult.error || memberResult.error) {
-      setError(guestResult.error?.message || memberResult.error?.message || "読み込みに失敗しました");
+    if (!response.ok) {
+      setError(data.error || "読み込みに失敗しました");
       setApplications([]);
       setLoading(false);
       return;
     }
 
     const rows = [
-      ...(guestResult.data || []).map((item) =>
-        toGuestRow(item as InstructorApplicationSubmission)
+      ...(data.guest || []).map((item: InstructorApplicationSubmission) =>
+        toGuestRow(item)
       ),
-      ...(memberResult.data || []).map((item) => toMemberRow(item as Profile)),
+      ...(data.members || []).map((item: Profile) => toMemberRow(item)),
     ].sort(
       (a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime()
     );
