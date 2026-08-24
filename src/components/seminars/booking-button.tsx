@@ -31,7 +31,7 @@ export function BookingButton({
 
   const handleBook = async () => {
     if (!isLoggedIn) {
-      router.push(`/auth/login?redirect=/seminars/${seminarId}`);
+      router.push(`/auth/salon?redirect=/seminars/${seminarId}`);
       return;
     }
 

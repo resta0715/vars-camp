@@ -106,7 +106,7 @@ export default function LandingPage() {
               一流の講師陣から、オンラインでいつでも学べる研修プラットフォーム。
             </p>
             <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
-              <Link href="/auth/login?mode=signup">
+              <Link href="/auth/salon?mode=signup">
                 <Button size="xl" className="bg-white text-brand-700 hover:bg-brand-50 shadow-lg">
                   無料で始める
                   <ArrowRight className="ml-2 h-5 w-5" />
@@ -229,7 +229,7 @@ export default function LandingPage() {
                       </li>
                     ))}
                   </ul>
-                  <Link href="/auth/login?mode=signup" className="block mt-8">
+                  <Link href="/auth/salon?mode=signup" className="block mt-8">
                     <Button
                       className="w-full"
                       size="lg"
@@ -254,7 +254,7 @@ export default function LandingPage() {
           <p className="mt-4 text-lg text-brand-100">
             登録は30秒。Google または LINE アカウントですぐに始められます。
           </p>
-          <Link href="/auth/login?mode=signup" className="mt-8 inline-block">
+          <Link href="/auth/salon?mode=signup" className="mt-8 inline-block">
             <Button size="xl" className="bg-white text-brand-700 hover:bg-brand-50 shadow-lg">
               無料会員登録
               <ArrowRight className="ml-2 h-5 w-5" />

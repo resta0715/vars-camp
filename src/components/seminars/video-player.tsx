@@ -40,7 +40,7 @@ export function VideoPlayer({ recordingUrl, hasAccess, seminarType }: VideoPlaye
           <p className="text-gray-400 text-sm mt-1">
             サブスク会員になるか、単発購入してください
           </p>
-          <Link href="/auth/login?mode=signup" className="mt-4 inline-block">
+          <Link href="/auth/salon?mode=signup" className="mt-4 inline-block">
             <Button className="bg-brand-600 hover:bg-brand-700">
               会員登録して視聴
             </Button>

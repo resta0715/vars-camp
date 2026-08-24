@@ -128,13 +128,13 @@ export function Header({ user: userProp }: HeaderProps) {
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <Link href="/auth/login">
+              <Link href="/auth/salon">
                 <Button variant="ghost" size="sm">
                   <LogIn className="mr-1.5 h-4 w-4" />
                   ログイン
                 </Button>
               </Link>
-              <Link href="/auth/login?mode=signup">
+              <Link href="/auth/salon?mode=signup">
                 <Button size="sm">美容師会員登録</Button>
               </Link>
             </div>
@@ -219,7 +219,7 @@ export function Header({ user: userProp }: HeaderProps) {
                 </button>
               </>
             ) : (
-              <Link href="/auth/login" onClick={() => setMobileOpen(false)}>
+              <Link href="/auth/salon" onClick={() => setMobileOpen(false)}>
                 <Button className="w-full" size="sm">
                   ログイン / 無料登録
                 </Button>

@@ -32,7 +32,7 @@ export default async function DashboardPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) redirect("/auth/login");
+  if (!user) redirect("/auth/salon");
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -40,7 +40,7 @@ export default async function DashboardPage() {
     .eq("id", user.id)
     .single();
 
-  if (!profile) redirect("/auth/login");
+  if (!profile) redirect("/auth/salon");
 
   const [
     { data: subscription },

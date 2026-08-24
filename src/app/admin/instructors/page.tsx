@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Search, GraduationCap } from "lucide-react";
+import Link from "next/link";
+import { Search, GraduationCap, ChevronRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +15,7 @@ interface Instructor {
   salon_name: string | null;
   bio: string | null;
   avatar_url: string | null;
+  is_public: boolean | null;
   created_at: string;
   seminar_count: number;
 }
@@ -31,7 +33,7 @@ export default function InstructorsPage() {
     const supabase = createClient();
     const { data: profiles } = await supabase
       .from("profiles")
-      .select("id, full_name, email, salon_name, bio, avatar_url, created_at")
+      .select("id, full_name, email, salon_name, bio, avatar_url, is_public, created_at")
       .eq("role", "instructor")
       .order("created_at", { ascending: false });
 
@@ -94,31 +96,48 @@ export default function InstructorsPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((inst) => (
-            <Card key={inst.id} className="hover:shadow-md transition-shadow">
-              <CardContent className="pt-6">
-                <div className="flex items-start gap-4">
-                  <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700 text-lg font-bold">
-                    {inst.full_name?.charAt(0) || "?"}
+            <Link key={inst.id} href={`/admin/instructors/${inst.id}`} className="block">
+              <Card className="h-full cursor-pointer transition-shadow hover:shadow-md">
+                <CardContent className="pt-6">
+                  <div className="flex items-start gap-4">
+                    <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700 text-lg font-bold">
+                      {inst.full_name?.charAt(0) || "?"}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="font-semibold text-gray-900 truncate">
+                          {inst.full_name || "名前未設定"}
+                        </p>
+                        <Badge
+                          variant="secondary"
+                          className={
+                            inst.is_public
+                              ? "flex-shrink-0 bg-green-100 text-green-700"
+                              : "flex-shrink-0 bg-gray-100 text-gray-500"
+                          }
+                        >
+                          {inst.is_public ? "公開" : "非公開"}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-gray-500 truncate">{inst.email}</p>
+                      {inst.salon_name && (
+                        <p className="text-xs text-gray-400 mt-0.5">{inst.salon_name}</p>
+                      )}
+                    </div>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-gray-900 truncate">
-                      {inst.full_name || "名前未設定"}
-                    </p>
-                    <p className="text-xs text-gray-500 truncate">{inst.email}</p>
-                    {inst.salon_name && (
-                      <p className="text-xs text-gray-400 mt-0.5">{inst.salon_name}</p>
-                    )}
+                  {inst.bio && (
+                    <p className="mt-3 text-xs text-gray-500 line-clamp-2">{inst.bio}</p>
+                  )}
+                  <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-3">
+                    <span className="text-xs text-gray-400">研修数 {inst.seminar_count}件</span>
+                    <span className="inline-flex items-center text-xs font-medium text-brand-600">
+                      詳細を見る
+                      <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
+                    </span>
                   </div>
-                </div>
-                {inst.bio && (
-                  <p className="mt-3 text-xs text-gray-500 line-clamp-2">{inst.bio}</p>
-                )}
-                <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-3">
-                  <span className="text-xs text-gray-400">研修数</span>
-                  <span className="text-sm font-semibold text-gray-900">{inst.seminar_count}件</span>
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            </Link>
           ))}
         </div>
       )}

@@ -222,7 +222,7 @@ function LoginForm() {
             <Link href="/for-instructors/apply">講師アンケートへ</Link>
           </Button>
           <Button asChild variant="outline" className="w-full">
-            <Link href="/auth/login?mode=signup">美容師会員登録へ</Link>
+            <Link href="/auth/salon?mode=signup">美容師会員登録へ</Link>
           </Button>
         </CardContent>
       </Card>
@@ -294,7 +294,7 @@ function LoginForm() {
           ) : (
             <p className="text-sm text-gray-500">
               アカウントをお持ちでないですか？{" "}
-              <Link href="/auth/login?mode=signup" className="text-brand-600 hover:underline">
+              <Link href="/auth/salon?mode=signup" className="text-brand-600 hover:underline">
                 美容師会員登録
               </Link>
             </p>
@@ -310,6 +310,13 @@ function LoginForm() {
         </p>
 
         {!isSignup && <EmailPasswordLoginForm redirect={redirect} />}
+
+        <p className="text-center text-xs text-gray-400">
+          美容室・美容師の方は
+          <Link href="/auth/salon" className="mx-1 underline">
+            美容師ログイン
+          </Link>
+        </p>
 
         <TestLoginForm />
       </CardContent>

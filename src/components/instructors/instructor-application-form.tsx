@@ -446,7 +446,7 @@ export function InstructorApplicationForm() {
           />
           <p className="mt-2 text-xs text-gray-500">
             研修を受講する美容師の方は
-            <Link href="/auth/login?mode=signup" className="mx-1 text-brand-600 underline">
+            <Link href="/auth/salon?mode=signup" className="mx-1 text-brand-600 underline">
               美容師会員登録
             </Link>
             をご利用ください（講師申込とは別です）。

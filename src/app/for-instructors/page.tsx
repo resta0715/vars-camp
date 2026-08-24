@@ -318,7 +318,7 @@ export default function ForInstructorsPage() {
           </Button>
           <p className="mx-auto mt-6 max-w-lg text-center text-sm text-brand-100/90">
             研修を受講する美容師の方は
-            <Link href="/auth/login?mode=signup" className="mx-1 underline underline-offset-4">
+            <Link href="/auth/salon?mode=signup" className="mx-1 underline underline-offset-4">
               美容師会員登録
             </Link>
             から。講師として登壇したい方は上のアンケートへ。
