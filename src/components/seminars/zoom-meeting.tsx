@@ -78,7 +78,8 @@ function embeddedViewSize(): { width: number; height: number } {
   const view = viewportSize();
   const mobile = view.width < 768;
   const width = Math.max(280, view.width - (mobile ? 0 : 24));
-  const height = Math.max(220, view.height - (mobile ? 56 : 88));
+  // Zoom の枠は映像の上下に見出しと操作ボタン（計80px）を足す。その分も引かないとボタンが画面外に出る
+  const height = Math.max(220, view.height - (mobile ? 128 : 164));
   return { width, height };
 }
 
@@ -134,7 +135,7 @@ function applyLectureLayout(
     return applied;
   }
   try {
-    if (applied.sharing && !opts.sharing) client.setViewType?.("speaker");
+    if (applied.sharing && !opts.sharing) client.setViewType?.("active");
     if (applied.pinnedHostId != null) client.removeAllPins?.();
     if (targetHostId != null) client.addPin?.(targetHostId);
   } catch {
@@ -159,6 +160,27 @@ function clickByLabels(labels: string[]): boolean {
   return false;
 }
 
+/** ツールバーの未接続ボタンは title が「オーディオ」だけ。「オーディオ設定」は押さない。 */
+function clickToolbarAudio(root: HTMLElement | null): boolean {
+  const button = Array.from(root?.querySelectorAll<HTMLElement>("button") || []).find((node) =>
+    [node.title, node.getAttribute("aria-label")].some(
+      (label) => label === "オーディオ" || label === "Audio"
+    )
+  );
+  if (!button) return false;
+  button.click();
+  return true;
+}
+
+/** 録画の同意画面は、枠が画面幅いっぱいだと左の画面外に出る。中央に出す印をつける。 */
+function revealConsentDialog() {
+  document.querySelectorAll<HTMLElement>(".zoom-MuiPopper-root[role='dialog']").forEach((dialog) => {
+    if (/わかりました|Got it/.test(dialog.textContent || "")) {
+      dialog.classList.add("zoom-consent-dialog");
+    }
+  });
+}
+
 /** クリック直後に権限を取る。await のあとだとスマホでマイクが拒否されやすい。 */
 async function primeMediaPermissions() {
   if (!navigator.mediaDevices?.getUserMedia) return;
@@ -180,12 +202,13 @@ async function primeMediaPermissions() {
 
 async function ensureMeetingAudio(
   client: ZoomClient | null,
+  root: HTMLElement | null,
   opts: { unmuteSelf: boolean }
 ): Promise<boolean> {
   if (!client) return false;
   if (!computerAudioJoined(client)) {
-    clickByLabels(JOIN_AUDIO_LABELS);
-    await new Promise((resolve) => window.setTimeout(resolve, 400));
+    if (!clickToolbarAudio(root)) clickByLabels(JOIN_AUDIO_LABELS);
+    await new Promise((resolve) => window.setTimeout(resolve, 1500));
     if (!computerAudioJoined(client)) {
       clickByLabels(["コンピューターでオーディオに接続", "Join with Computer Audio"]);
       await new Promise((resolve) => window.setTimeout(resolve, 400));
@@ -318,7 +341,9 @@ export function ZoomMeeting({
 
   const connectAudio = async () => {
     await primeMediaPermissions();
-    const ready = await ensureMeetingAudio(clientRef.current, { unmuteSelf: canHost });
+    const ready = await ensureMeetingAudio(clientRef.current, containerRef.current, {
+      unmuteSelf: canHost,
+    });
     setAudioReady(ready);
     return ready;
   };
@@ -367,7 +392,8 @@ export function ZoomMeeting({
         customize: {
           video: {
             isResizable: true,
-            defaultViewType: "speaker",
+            // speaker と gallery は、この埋め込みで描画が無限更新になり入室直後に落ちる
+            defaultViewType: "active",
             viewSizes: { default: view },
           },
         },
@@ -392,6 +418,7 @@ export function ZoomMeeting({
         layoutTimerRef.current = window.setTimeout(() => {
           layoutTimerRef.current = null;
           if (clientRef.current !== client) return;
+          revealConsentDialog();
           const nextSharing = meetingHasShare(client);
           setSharing(nextSharing);
           setAudioReady(computerAudioJoined(client));
@@ -421,14 +448,14 @@ export function ZoomMeeting({
       window.setTimeout(refreshLayout, 2000);
       const tryAudio = () => {
         if (clientRef.current !== client) return;
-        void ensureMeetingAudio(client, { unmuteSelf: canHost }).then((ready) => {
+        void ensureMeetingAudio(client, containerRef.current, { unmuteSelf: canHost }).then((ready) => {
           if (clientRef.current === client) setAudioReady(ready);
         });
       };
-      tryAudio();
+      // 前の接続処理と重ならない間隔で試す
       window.setTimeout(tryAudio, 800);
-      window.setTimeout(tryAudio, 2000);
       window.setTimeout(tryAudio, 4000);
+      window.setTimeout(tryAudio, 8000);
     } catch (e: unknown) {
       void teardown();
       setError(zoomErrorMessage(e));
