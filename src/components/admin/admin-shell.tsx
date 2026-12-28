@@ -11,13 +11,21 @@ import {
   ArrowLeft,
   BookOpen,
   ClipboardList,
+  MessageCircle,
+  CalendarCheck,
+  ListChecks,
+  UserCheck,
 } from "lucide-react";
 
 const sidebarItems = [
   { href: "/admin", icon: LayoutDashboard, label: "ダッシュボード" },
   { href: "/admin/applications", icon: ClipboardList, label: "講師申込" },
   { href: "/admin/members", icon: Users, label: "会員管理" },
+  { href: "/admin/members/check", icon: UserCheck, label: "視聴者チェック" },
+  { href: "/admin/line", icon: MessageCircle, label: "公式LINE" },
+  { href: "/admin/launch-jan", icon: CalendarCheck, label: "1月の日程調整" },
   { href: "/admin/instructors", icon: GraduationCap, label: "講師管理" },
+  { href: "/admin/instructors/check", icon: ListChecks, label: "講師チェック" },
   { href: "/admin/seminars", icon: Calendar, label: "研修管理" },
   { href: "/admin/availability", icon: CalendarClock, label: "公開枠管理" },
   { href: "/admin/categories", icon: FolderOpen, label: "カテゴリ管理" },

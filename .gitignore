@@ -6,3 +6,10 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 .vercel
+v_key.rtf
+v_key*
+Vac_api_zoom.rtf
+*zoom*.rtf
+*Vac_api*
+secrets/*
+!secrets/.gitkeep

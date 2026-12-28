@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vアカデミー 模擬セミナー 2026年12月28日</title>
+  <style>
+    :root {
+      --paper: #f7f2ea;
+      --ink: #1c1428;
+      --muted: #3f334d;
+      --brand: #6d28d9;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #0d0914;
+      color: var(--ink);
+      font-family: "Hiragino Sans", "Noto Sans JP", sans-serif;
+      word-break: keep-all;
+    }
+    .deck { height: 100%; }
+    .slide {
+      display: none;
+      width: 100vw;
+      height: 100vh;
+      padding: 4.2vh 5vw 8.4vh;
+      background: var(--paper);
+      overflow: hidden;
+    }
+    .slide.active { display: flex; flex-direction: column; }
+    .kicker {
+      margin: 0 0 1vh;
+      color: var(--brand);
+      font-size: 32px;
+      font-weight: 700;
+    }
+    h1, h2, h3 {
+      margin: 0;
+      line-height: 1.22;
+      font-weight: 800;
+    }
+    h1 { font-size: clamp(56px, 6vw, 88px); }
+    h2 { font-size: clamp(48px, 4vw, 62px); }
+    p, li {
+      font-size: clamp(34px, 2.4vw, 42px);
+      line-height: 1.42;
+    }
+    .lead { margin: 1.6vh 0 0; max-width: 96%; }
+    .nowrap { white-space: nowrap; }
+    .cover {
+      background: linear-gradient(120deg, #1a1028, #4c1d95);
+      color: #fff;
+      justify-content: center;
+    }
+    .cover h1, .cover p, .cover .kicker { color: #fff; }
+    .cover .kicker { color: #ddd6fe; }
+    .cover-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 3.2vw;
+      align-items: center;
+      width: 100%;
+    }
+    .cover-card {
+      background: rgba(255,255,255,0.12);
+      border: 3px solid rgba(255,255,255,0.28);
+      border-radius: 22px;
+      padding: 3.2vh 2.2vw;
+    }
+    .cover-card p {
+      margin: 1.5vh 0;
+      font-size: clamp(34px, 2.5vw, 44px);
+    }
+    .meta {
+      margin-top: 3.2vh;
+      font-size: clamp(34px, 2.6vw, 42px);
+    }
+    ol.agenda, ul.plain {
+      margin: 2vh 0 0;
+      padding-left: 1.2em;
+    }
+    ol.agenda li, ul.plain li { margin: 1.05vh 0; }
+    .caption {
+      margin: 1.2vh 0 0;
+      color: var(--muted);
+      font-size: 32px;
+      line-height: 1.4;
+    }
+    .two {
+      display: grid;
+      grid-template-columns: 0.92fr 1.08fr;
+      gap: 2vw;
+      flex: 1;
+      min-height: 0;
+      margin-top: 1.4vh;
+      align-items: center;
+    }
+    .two.wide-shot { grid-template-columns: 0.78fr 1.22fr; }
+    .two img {
+      width: 100%;
+      height: 100%;
+      max-height: 74vh;
+      object-fit: contain;
+      border: 3px solid #d6c7b4;
+      border-radius: 12px;
+      background: #fff;
+    }
+    .two .copy p { margin: 0 0 1.6vh; }
+    .shot-full {
+      flex: 1;
+      min-height: 0;
+      margin-top: 1.2vh;
+      display: flex;
+      flex-direction: column;
+      gap: 1.2vh;
+    }
+    .shot-full p { margin: 0; }
+    .shot-full img {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      object-fit: contain;
+      border: 3px solid #d6c7b4;
+      border-radius: 12px;
+      background: #fff;
+    }
+    .slide.shot h2 { font-size: clamp(48px, 3.4vw, 56px); }
+    .footer, .help {
+      position: fixed;
+      bottom: 1.8vh;
+      color: #5b4b6a;
+      font-size: 32px;
+    }
+    .help { left: 2vw; }
+    .footer { right: 2vw; }
+    body.cover-on .help, body.cover-on .footer { color: #ddd6fe; }
+  </style>
+</head>
+<body>
+  <div class="deck">
+    <section class="slide cover active">
+      <div class="cover-grid">
+        <div>
+          <p class="kicker">Vアカデミー　管理リハーサル</p>
+          <h1>模擬セミナーで、<br>運営と録画を通す</h1>
+          <p class="meta">2026年12月28日（月）　バーズ運営<br>画面を見ながら、開始から録画まで確認します</p>
+        </div>
+        <div class="cover-card">
+          <p>講師が配信を開始する</p>
+          <p>視聴者がサイト内で入る</p>
+          <p>終了後に録画が残るか見る</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">事前準備　2026年12月28日未明</p>
+      <h2>模擬枠は公開済みです</h2>
+      <ul class="plain">
+        <li>宇部の【模擬】ホットペッパー活用セミナーを公開しました。</li>
+        <li>開始は12月28日 10:00、長さは720分です。<br>当日中の通し確認用です。</li>
+        <li>視聴者の参加は 9:30 から開きます。</li>
+        <li>講師のウベコウタは、アーカイブを「可能」にしました。</li>
+      </ul>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">当日残っている確認</p>
+      <h2>配信と録画は、この枠で通します</h2>
+      <ul class="plain">
+        <li>管理画面から12月28日の枠は、いまも作れません。<br>今回の模擬枠は、例外として直接入れています。</li>
+        <li>講師は開始時刻を待たず、「配信を開始する」で入れます。</li>
+        <li>部屋は開始時に新しく作ります。自動録画が付きます。</li>
+        <li>録画の有無は、まずZoomのクラウド画面で見ます。</li>
+        <li>YouTube保存は、置き場はできました。<br>連携鍵と、チャンネル許可がまだです。</li>
+      </ul>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">当日の前提</p>
+      <h2>決めたこと</h2>
+      <ul class="plain">
+        <li>模擬枠は、宇部のホットペッパー活用セミナーです。</li>
+        <li>時間制限は外し、公開済みです。料金は無料です。</li>
+        <li>録画確認は、この模擬枠だけで行います。</li>
+        <li>アーカイブ「不可」の講師は、不可のまま残します。</li>
+        <li>1月以降の本番枠では、模擬配信をしません。</li>
+      </ul>
+      <p class="caption">中山朋子さん、後藤和樹さん、林田さゆりさんは、不可のままです。</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">通し確認の条件</p>
+      <h2>視聴者は、模擬枠の講習ページから入ります</h2>
+      <ul class="plain">
+        <li>講師は、開始時刻を待たずに「配信を開始する」で入れます。</li>
+        <li>視聴者は、9:30 からサイト内に入れます。</li>
+        <li>講習ページは、研修一覧か研修スケジュールから開きます。</li>
+        <li>部屋は、講師が開始したときに新しく作られます。</li>
+        <li>1月の本番枠では、模擬録画をしません。</li>
+      </ul>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">当日の流れ　前半　約80分</p>
+      <h2>アジェンダ</h2>
+      <ol class="agenda">
+        <li>点検結果の共有　5分</li>
+        <li>役割決め　講師役・視聴者役・記録役　5分</li>
+        <li>模擬枠の確認　【模擬】ホットペッパー活用セミナー　10分</li>
+        <li>講師役が配信を開始　10分</li>
+      </ol>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">当日の流れ　後半</p>
+      <h2>アジェンダ</h2>
+      <ol class="agenda" start="5">
+        <li>視聴者役が予約してサイト内参加　15分</li>
+        <li>音声・画面共有・退出　10分</li>
+        <li>録画が残るか確認　10分</li>
+        <li>詰まった点の洗い出し　15分</li>
+      </ol>
+      <p class="caption">クラウド録画は、終了後しばらくしてから見ます。</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">当日の役割</p>
+      <h2>誰が、何をするか</h2>
+      <ul class="plain">
+        <li>宇部が進行します。枠の用意と、詰まったときの判断です。</li>
+        <li>バーズの講師役が、講師パネルから配信を開始します。</li>
+        <li>バーズの視聴者役が、視聴者ログインから予約して入ります。</li>
+        <li>記録役が、開始時刻・入れたか・録画の有無を残します。</li>
+      </ul>
+    </section>
+
+    <section class="slide shot">
+      <p class="kicker">操作 1　管理者</p>
+      <h2>管理者は講師ログインから入る</h2>
+      <div class="two">
+        <div class="copy">
+          <p>管理者アカウントで入ります。</p>
+          <p>Google か LINE で入ります。</p>
+          <p>入ったあと、上の「管理パネル」を開きます。</p>
+        </div>
+        <img src="shots/01-login-crop.png" alt="講師ログイン画面" />
+      </div>
+    </section>
+
+    <section class="slide shot">
+      <p class="kicker">操作 2　管理者</p>
+      <h2>上の「管理パネル」を開く</h2>
+      <div class="shot-full">
+        <p>管理者で入ると、画面上部に「管理パネル」が出ます。権限切り替えは開発用なので、バーズの方は触りません。</p>
+        <img src="shots/03-dashboard-admin.png" alt="管理パネルへの入口" />
+      </div>
+    </section>
+
+    <section class="slide shot">
+      <p class="kicker">操作 3　管理者</p>
+      <h2>左の「研修管理」を開く</h2>
+      <div class="shot-full">
+        <p>管理者ダッシュボードの左メニューから、研修の一覧へ進みます。</p>
+        <img src="shots/04-admin-home.png" alt="管理者ダッシュボード" />
+      </div>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">操作 4　管理者</p>
+      <h2>研修管理で、YouTubeの案内を見る</h2>
+      <ul class="plain">
+        <li>保存用テーブルは、もう用意してあります。</li>
+        <li>連携鍵がまだ無いので、許可ボタンは出ません。</li>
+        <li>今日の録画確認は、まずZoomのクラウド画面で行います。</li>
+        <li>YouTubeへ上げる作業は、鍵を入れたあとに進めます。</li>
+      </ul>
+    </section>
+
+    <section class="slide shot">
+      <p class="kicker">操作 5　管理者</p>
+      <h2>公開中の講習と、部屋の有無を見る</h2>
+      <div class="shot-full">
+        <p>参加URLが「未作成」なら、講師が開始したときに部屋が作られます。「URL」と出ていれば、すでに部屋があります。</p>
+        <img src="shots/05b-admin-seminars-list.png" alt="研修一覧" />
+      </div>
+    </section>
+
+    <section class="slide shot">
+      <p class="kicker">操作 6　枠の用意</p>
+      <h2>模擬枠は、すでに公開してあります</h2>
+      <div class="shot-full">
+        <p>当日は新規作成しません。研修一覧の先頭に、【模擬】ホットペッパー活用セミナーが出ます。</p>
+        <img src="shots/15-seminar-mock.png" alt="公開済みの模擬セミナーページ" />
+      </div>
+    </section>
+
+    <section class="slide shot">
+      <p class="kicker">操作 7　枠の用意</p>
+      <h2>日程の12月28日に、模擬枠が出ます</h2>
+      <div class="shot-full">
+        <p>研修スケジュールを開くと、12月が表示されます。10:00 の模擬枠を開きます。</p>
+        <img src="shots/14-schedule-mock.png" alt="12月28日の模擬枠が出ている日程" />
+      </div>
+    </section>
+
+    <section class="slide shot">
+      <p class="kicker">操作 8　枠の用意</p>
+      <h2>講師パネルの「本日のライブ講習」を開く</h2>
+      <div class="shot-full">
+        <p>ウベコウタで入ります。本日のライブ講習に模擬枠が出たら、その枠を開きます。写真は、枠を入れる前の画面です。</p>
+        <img src="shots/08-instructor-panel.png" alt="講師パネル" />
+      </div>
+    </section>
+
+    <section class="slide shot">
+      <p class="kicker">操作 9　講師役</p>
+      <h2>講師パネルを開く</h2>
+      <div class="shot-full">
+        <p>講師役は LINE で入ります。担当の模擬枠が出ているかを見ます。写真は、枠を入れる前の画面です。</p>
+        <img src="shots/08-instructor-panel.png" alt="講師パネル" />
+      </div>
+    </section>
+
+    <section class="slide shot">
+      <p class="kicker">操作 10　講師役</p>
+      <h2>「配信を開始する」を押す</h2>
+      <div class="shot-full">
+        <p>ZoomのURLは配りません。講師は開始30分前を待たず、このボタンから入れます。講師画面の時刻は、公開ページと違うことがあります。公開ページの時刻を正とします。</p>
+        <img src="shots/09-instructor-start.png" alt="配信開始画面" />
+      </div>
+    </section>
+
+    <section class="slide shot">
+      <p class="kicker">操作 11　視聴者役</p>
+      <h2>視聴者はこちらから入る</h2>
+      <div class="two">
+        <div class="copy">
+          <p>視聴者ログインは、講師ログインと別です。</p>
+          <p>LINE か Google で入ります。</p>
+        </div>
+        <img src="shots/02-salon-login-crop.png" alt="視聴者ログイン画面" />
+      </div>
+    </section>
+
+    <section class="slide shot">
+      <p class="kicker">操作 12　視聴者役</p>
+      <h2>日程から講習を開く</h2>
+      <div class="shot-full">
+        <p>視聴者は「研修スケジュール」から、12月28日の模擬枠を開きます。公開済みなので、視聴者にも出ます。</p>
+        <img src="shots/14-schedule-mock.png" alt="研修スケジュールの模擬枠" />
+      </div>
+    </section>
+
+    <section class="slide shot">
+      <p class="kicker">操作 13　視聴者役</p>
+      <h2>規約に同意して、参加予約する</h2>
+      <div class="two">
+        <div class="copy">
+          <p>講習ページで規約に同意します。</p>
+          <p>「参加予約する」を押します。</p>
+          <p>模擬枠は無料にしておきます。</p>
+        </div>
+        <img src="shots/11-seminar-book.png" alt="講習ページの予約ボタン" />
+      </div>
+    </section>
+
+    <section class="slide shot">
+      <p class="kicker">操作 14　視聴者役</p>
+      <h2>参加ボタンは、開始30分前に出ます</h2>
+      <div class="two">
+        <div class="copy">
+          <p>予約前でも、開始30分前まではこの案内が出ます。</p>
+          <p>予約のあと、開始30分前になると「サイト内で参加する」に変わります。</p>
+          <p>講師が部屋を作るまで待つ場合もあります。</p>
+        </div>
+        <img src="shots/12-seminar-wait.png" alt="開始30分前まで待つ案内" />
+      </div>
+    </section>
+
+    <section class="slide shot">
+      <p class="kicker">操作 15　録画</p>
+      <h2>自動録画は、アーカイブ「可能」が条件です</h2>
+      <div class="shot-full">
+        <p>管理画面の講師詳細で、「アーカイブ可否」を見ます。「可能」の講師だけ、部屋作成時に自動録画が付きます。</p>
+        <img src="shots/13-archive-permission.png" alt="講師詳細のアーカイブ可否" />
+      </div>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">操作 16　録画</p>
+      <h2>自動録画が付く条件</h2>
+      <ul class="plain">
+        <li>講師のアーカイブ許可が「可能」であること。</li>
+        <li>その講師の名義で、Zoom部屋を新しく作ること。</li>
+        <li>部屋を作ったあとに許可を変えても、既存の部屋には付きません。</li>
+        <li>ウベコウタは、模擬用にアーカイブを「可能」にしてあります。</li>
+      </ul>
+      <p class="caption">不可の講師は、不可のまま残します。模擬録画は宇部の枠だけで見ます。</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">操作 17　終了後</p>
+      <h2>終わったら、ここを見る</h2>
+      <ul class="plain">
+        <li>講師役と視聴者役が、サイト内で顔と声が通ったか。</li>
+        <li>画面共有ができたか。</li>
+        <li>Zoomのクラウド録画が残ったか。</li>
+        <li>講習ページに録画の案内が出るか。</li>
+      </ul>
+      <p class="caption">先にZoomのクラウド画面を見ます。YouTube連携が終わるまで、講習ページへ戻らないことがあります。</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">本番前に直す　1</p>
+      <h2>阿部精一さんの2月4日は、<br>Zoom部屋が見つかりません</h2>
+      <p class="lead">サイトには部屋の番号が残っていますが、<br>Zoom側では「存在しない」と返っています。</p>
+      <p class="lead">2月4日の本番前に、部屋を作り直す必要があります。</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">本番前に直す　2</p>
+      <h2>栗原優さんの1月30日は、<br>部屋に自動録画が付いていません</h2>
+      <p class="lead">アーカイブ許可は「可能」です。<br>ただ、いま残っている部屋は録画なしで作られています。</p>
+      <p class="lead">自動録画を付けるなら、部屋を作り直します。</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">本番前に直す　3</p>
+      <h2>中山朋子さんの1月16日は、<br>アーカイブ「不可」のまま残します</h2>
+      <p class="lead">この講習は、まだ部屋がありません。<br>開始すると部屋はできますが、自動録画は付きません。</p>
+      <p class="lead">不可の希望どおり、許可は変えません。</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">本番前に直す　4</p>
+      <h2>後藤和樹さんと林田さゆりさんも、<br>許可は「不可」のまま残します</h2>
+      <p class="lead">後藤さんは2月17日、林田さんは3月10日です。<br>いまの部屋は、どちらも自動録画なしです。</p>
+      <p class="lead">不可の希望どおり、許可も部屋もそのままにします。</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">当日の手元メモ</p>
+      <h2>チェックリスト</h2>
+      <ul class="plain">
+        <li>【模擬】ホットペッパー活用セミナーが公開されている</li>
+        <li>講師役が「配信を開始する」で入れた</li>
+        <li>視聴者役が予約して「サイト内で参加する」で入れた</li>
+        <li>双方の音声と画面共有が通った</li>
+        <li>終了後、Zoomのクラウド録画の有無を記録した</li>
+        <li>講習ページに録画案内が出たかを記録した</li>
+        <li>アーカイブ不可の講師は、不可のまま残っている</li>
+      </ul>
+    </section>
+  </div>
+  <div class="help">← → で移動　　F で全画面</div>
+  <div class="footer" id="page">1</div>
+  <script>
+    const slides = [...document.querySelectorAll(".slide")];
+    const page = document.getElementById("page");
+    let i = 0;
+    function show(n) {
+      i = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach((s, idx) => s.classList.toggle("active", idx === i));
+      page.textContent = (i + 1) + " / " + slides.length;
+      document.body.classList.toggle("cover-on", slides[i].classList.contains("cover"));
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") show(i + 1);
+      if (e.key === "ArrowLeft" || e.key === "PageUp") show(i - 1);
+      if (e.key === "Home") show(0);
+      if (e.key === "End") show(slides.length - 1);
+      if (e.key === "f" || e.key === "F") {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+        else document.exitFullscreen();
+      }
+    });
+    document.addEventListener("click", (e) => {
+      if (e.target.closest("a")) return;
+      show(i + 1);
+    });
+    show(0);
+  </script>
+</body>
+</html>

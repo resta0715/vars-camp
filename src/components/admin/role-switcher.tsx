@@ -7,7 +7,7 @@ const roles = [
   { value: "admin", label: "Vars管理者", icon: Shield, color: "bg-red-100 text-red-700 border-red-200" },
   { value: "instructor", label: "講師", icon: GraduationCap, color: "bg-green-100 text-green-700 border-green-200" },
   { value: "subscriber", label: "サブスク会員", icon: CreditCard, color: "bg-brand-100 text-brand-700 border-brand-200" },
-  { value: "free", label: "無料会員（美容師）", icon: User, color: "bg-gray-100 text-gray-700 border-gray-200" },
+  { value: "free", label: "無料会員（視聴者）", icon: User, color: "bg-gray-100 text-gray-700 border-gray-200" },
 ] as const;
 
 interface RoleSwitcherProps {

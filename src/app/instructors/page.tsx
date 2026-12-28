@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { GraduationCap } from "lucide-react";
 import { createPublicClient } from "@/lib/supabase/public";
-import { Header } from "@/components/layout/header";
-import { Footer } from "@/components/layout/footer";
 import { Card, CardContent } from "@/components/ui/card";
 import { InstructorsList } from "@/components/instructors/instructors-list";
 import { pageTitle } from "@/lib/brand";
+import {
+  mergePublicInstructor,
+  publicInstructorName,
+} from "@/lib/instructor-profile-view";
 
 export const revalidate = 60;
 
@@ -17,20 +19,47 @@ export const metadata: Metadata = {
 export default async function InstructorsPage() {
   const supabase = createPublicClient();
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("profiles")
     .select(
-      "id, full_name, avatar_url, industries, strengths, training_topics, work_description, salon_name, salon_location, created_at"
+      "id, full_name, avatar_url, line_picture_url, industries, industry_links, website_urls, strengths, training_topics, work_description, salon_name, salon_location, bio, is_public, name_public, instructor_application_status, created_at"
     )
     .eq("is_public", true)
-    .eq("role", "instructor")
+    .or("role.eq.instructor,instructor_application_status.eq.approved")
     .order("created_at", { ascending: false });
 
-  const instructors = data || [];
+  if (error) {
+    const fallback = await supabase
+      .from("profiles")
+      .select(
+        "id, full_name, avatar_url, line_picture_url, industries, industry_links, website_urls, strengths, training_topics, work_description, salon_name, salon_location, bio, is_public, name_public, instructor_application_status, created_at"
+      )
+      .eq("is_public", true)
+      .eq("role", "instructor")
+      .order("created_at", { ascending: false });
+    data = fallback.data;
+    error = fallback.error;
+  }
+
+  const instructors = (data || []).map((row) => {
+    const view = mergePublicInstructor(row);
+    return {
+      id: view.id,
+      full_name: publicInstructorName(view.full_name, view.name_public),
+      avatar_url: view.avatar_url,
+      industries: view.industries,
+      strengths: view.strengths,
+      training_topics: view.training_topics,
+      work_description: view.work_description,
+      salon_name: view.salon_name,
+      salon_location: view.salon_location,
+      name_public: view.name_public,
+      created_at: row.created_at,
+    };
+  });
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <Header />
+    <div className="flex flex-1 flex-col">
 
       <main className="flex-1 bg-gray-50">
         <div className="gradient-hero">
@@ -57,7 +86,6 @@ export default async function InstructorsPage() {
         </div>
       </main>
 
-      <Footer />
     </div>
   );
 }

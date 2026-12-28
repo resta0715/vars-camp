@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
 import { canAccessAdmin } from "@/lib/admin-access";
+import {
+  applicationEmailKey,
+  selectVisibleApplications,
+} from "@/lib/admin-application-rows";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
+export const fetchCache = "force-no-store";
 
 export async function GET() {
   const supabase = await createClient();
@@ -47,9 +52,28 @@ export async function GET() {
       return NextResponse.json({ error: memberResult.error.message }, { status: 500 });
     }
 
+    const guests = guestResult.data || [];
+    const members = memberResult.data || [];
+    const { data: matchedProfiles } = await admin
+      .from("profiles")
+      .select("id, email")
+      .or("role.eq.instructor,instructor_application_status.eq.approved");
+
+    const profileIdByEmail = new Map<string, string>();
+    for (const row of matchedProfiles || []) {
+      const email = typeof row.email === "string" ? row.email.trim().toLowerCase() : "";
+      if (email && row.id) profileIdByEmail.set(email, row.id);
+    }
+
+    const visible = selectVisibleApplications(guests, members);
+    const guestWithProfiles = visible.guests.map((row) => ({
+      ...row,
+      profile_id: profileIdByEmail.get(applicationEmailKey(row.email)) || null,
+    }));
+
     return NextResponse.json({
-      guest: guestResult.data || [],
-      members: memberResult.data || [],
+      guest: guestWithProfiles,
+      members: visible.members,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "読み込みに失敗しました";

@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TermsConsent } from "@/components/legal/terms-consent";
 import { createClient } from "@/lib/supabase/client";
+import { viewerSeminarPrice } from "@/lib/pricing";
 
 interface BookingButtonProps {
   seminarId: string;
@@ -23,49 +25,75 @@ export function BookingButton({
   isBooked,
   isFull,
   price,
-  seminarType,
 }: BookingButtonProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [booked, setBooked] = useState(isBooked);
+  const [error, setError] = useState<string | null>(null);
+  const [agreed, setAgreed] = useState(false);
+
+  const displayPrice = viewerSeminarPrice(price);
 
   const handleBook = async () => {
     if (!isLoggedIn) {
       router.push(`/auth/salon?redirect=/seminars/${seminarId}`);
       return;
     }
+    if (!agreed) {
+      setError("視聴者向け利用規約に同意してください");
+      return;
+    }
 
     setLoading(true);
+    setError(null);
 
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
 
-    // サブスク会員 or 無料研修 → そのまま予約
-    if (isSubscriber || price === 0) {
-      const { error } = await supabase.from("bookings").insert({
+    if (isSubscriber || displayPrice === 0) {
+      const { error: insertError } = await supabase.from("bookings").insert({
         user_id: user.id,
         seminar_id: seminarId,
         status: "confirmed",
         paid_amount: 0,
       });
 
-      if (error) {
-        if (error.code === "23505") {
-          alert("すでに予約済みです");
+      if (insertError) {
+        if (insertError.code === "23505") {
+          setError("すでに予約済みです");
         } else {
-          alert("予約に失敗しました: " + error.message);
+          setError("予約に失敗しました: " + insertError.message);
         }
       } else {
         setBooked(true);
       }
-    } else {
-      // 有料 → Stripe Checkout へ（後で実装）
-      alert("決済機能は準備中です。サブスク会員になると無料で参加できます。");
+      setLoading(false);
+      router.refresh();
+      return;
     }
 
-    setLoading(false);
-    router.refresh();
+    try {
+      const res = await fetch("/api/stripe/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan: "seminar", seminarId }),
+      });
+      const data = await res.json();
+      if (res.status === 401) {
+        router.push(`/auth/salon?redirect=/seminars/${seminarId}`);
+        return;
+      }
+      if (!res.ok || !data.url) {
+        setError(data.error || "決済ページを開けませんでした");
+        setLoading(false);
+        return;
+      }
+      window.location.href = data.url;
+    } catch {
+      setError("通信に失敗しました");
+      setLoading(false);
+    }
   };
 
   const handleCancel = async () => {
@@ -117,19 +145,30 @@ export function BookingButton({
   }
 
   return (
-    <Button
-      className="w-full"
-      size="lg"
-      onClick={handleBook}
-      disabled={loading || isFull}
-    >
-      {loading
-        ? "処理中..."
-        : isFull
-          ? "満席"
-          : isSubscriber || price === 0
-            ? "参加予約する"
-            : `¥${price.toLocaleString()} で参加予約`}
-    </Button>
+    <div className="space-y-3">
+      <TermsConsent
+        checked={agreed}
+        onChange={setAgreed}
+        href="/terms"
+        label="視聴者向け利用規約・視聴ルール"
+        description="録画・転載の禁止、返金、視聴情報の管理を含みます。"
+        disabled={loading || isFull}
+      />
+      <Button
+        className="w-full"
+        size="lg"
+        onClick={handleBook}
+        disabled={loading || isFull || !agreed}
+      >
+        {loading
+          ? "処理中..."
+          : isFull
+            ? "満席"
+            : isSubscriber || displayPrice === 0
+              ? "参加予約する"
+              : `¥${displayPrice.toLocaleString()} で参加予約`}
+      </Button>
+      {error && <p className="text-center text-xs text-red-600">{error}</p>}
+    </div>
   );
 }

@@ -1,0 +1,90 @@
+{
+  "size": {
+    "width": 2500,
+    "height": 1686
+  },
+  "selected": true,
+  "name": "Vアカデミー 講師メニュー",
+  "chatBarText": "メニュー",
+  "areas": [
+    {
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "利用規約",
+        "uri": "https://vars-camp.vercel.app/terms/instructor"
+      }
+    },
+    {
+      "bounds": {
+        "x": 833,
+        "y": 0,
+        "width": 834,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "予約・セミナー日程",
+        "uri": "https://vars-camp.vercel.app/instructor"
+      }
+    },
+    {
+      "bounds": {
+        "x": 1667,
+        "y": 0,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "postback",
+        "label": "講師登録",
+        "data": "action=instructor_apply",
+        "displayText": "講師登録"
+      }
+    },
+    {
+      "bounds": {
+        "x": 0,
+        "y": 843,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "マイページ",
+        "uri": "https://vars-camp.vercel.app/instructor/profile"
+      }
+    },
+    {
+      "bounds": {
+        "x": 833,
+        "y": 843,
+        "width": 834,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "視聴者に薦める",
+        "uri": "https://vars-camp.vercel.app/for-instructors/share"
+      }
+    },
+    {
+      "bounds": {
+        "x": 1667,
+        "y": 843,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "講座の進め方",
+        "uri": "https://vars-camp.vercel.app/for-instructors/how-to"
+      }
+    }
+  ]
+}

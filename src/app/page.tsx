@@ -7,16 +7,14 @@ import {
   Scissors,
   Megaphone,
   MessageCircle,
-  ShoppingBag,
-  CheckCircle,
   ArrowRight,
-  Star,
+  Heart,
+  Monitor,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Header } from "@/components/layout/header";
-import { Footer } from "@/components/layout/footer";
+import { PlanGrid } from "@/components/pricing/plan-grid";
 
 // LP はログイン状態に依存しないため完全に静的化し、CDN から即時配信する。
 // ヘッダーのログイン表示はクライアント側で解決する。
@@ -46,49 +44,19 @@ const features = [
 ];
 
 const categories = [
-  { icon: TrendingUp, name: "経営戦略", color: "bg-purple-100 text-purple-700" },
-  { icon: Megaphone, name: "集客・マーケティング", color: "bg-orange-100 text-orange-700" },
-  { icon: Scissors, name: "技術", color: "bg-cyan-100 text-cyan-700" },
-  { icon: MessageCircle, name: "接客・カウンセリング", color: "bg-green-100 text-green-700" },
-  { icon: Users, name: "マネジメント", color: "bg-red-100 text-red-700" },
-  { icon: ShoppingBag, name: "店販・商品知識", color: "bg-yellow-100 text-yellow-700" },
-];
-
-const plans = [
-  {
-    name: "無料会員",
-    price: "¥0",
-    period: "",
-    description: "気になる研修だけ、都度参加",
-    features: [
-      "スケジュール閲覧",
-      "研修ごとに単発購入",
-      "一部の無料研修に参加可能",
-    ],
-    cta: "無料で登録",
-    featured: false,
-  },
-  {
-    name: "サブスク会員",
-    price: "¥9,800",
-    period: "/月",
-    description: "すべての研修が見放題",
-    features: [
-      "ライブ研修すべて参加し放題",
-      "オンデマンド動画 見放題",
-      "リアル研修 優先予約",
-      "アーカイブ動画 見放題",
-      "限定コミュニティ参加",
-    ],
-    cta: "今すぐ始める",
-    featured: true,
-  },
+  { icon: TrendingUp, name: "経営・ビジネス系", color: "bg-red-100 text-red-700" },
+  { icon: Megaphone, name: "集客・マーケティング系", color: "bg-orange-100 text-orange-700" },
+  { icon: Users, name: "人材・組織系", color: "bg-yellow-100 text-yellow-700" },
+  { icon: MessageCircle, name: "接客・コミュニケーション系", color: "bg-green-100 text-green-700" },
+  { icon: Heart, name: "健康・美容知識系", color: "bg-cyan-100 text-cyan-700" },
+  { icon: Monitor, name: "デジタル・クリエイティブ系", color: "bg-purple-100 text-purple-700" },
+  { icon: Sparkles, name: "自己成長・ライフスタイル系", color: "bg-violet-100 text-violet-700" },
+  { icon: Scissors, name: "美容技術系", color: "bg-gray-100 text-gray-800" },
 ];
 
 export default function LandingPage() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <Header />
+    <div className="flex flex-1 flex-col">
 
       {/* Hero */}
       <section className="relative overflow-hidden gradient-hero">
@@ -187,60 +155,11 @@ export default function LandingPage() {
           <div className="text-center">
             <h2 className="text-3xl font-bold text-gray-900">料金プラン</h2>
             <p className="mt-3 text-gray-500">
-              まずは無料会員で体験。すべて学びたいならサブスクがお得。
+              アカウント登録は無料。無制限プランなら講習に何度でも参加できます。
             </p>
           </div>
-          <div className="mx-auto mt-12 grid max-w-4xl gap-8 lg:grid-cols-2">
-            {plans.map((plan) => (
-              <Card
-                key={plan.name}
-                className={
-                  plan.featured
-                    ? "relative border-2 border-brand-500 shadow-lg shadow-brand-100"
-                    : ""
-                }
-              >
-                {plan.featured && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                    <Badge className="bg-brand-600 text-white px-4">
-                      <Star className="mr-1 h-3 w-3" />
-                      おすすめ
-                    </Badge>
-                  </div>
-                )}
-                <CardContent className="p-8">
-                  <h3 className="text-xl font-semibold text-gray-900">
-                    {plan.name}
-                  </h3>
-                  <p className="mt-1 text-sm text-gray-500">
-                    {plan.description}
-                  </p>
-                  <div className="mt-6">
-                    <span className="text-4xl font-bold text-gray-900">
-                      {plan.price}
-                    </span>
-                    <span className="text-sm text-gray-500">{plan.period}</span>
-                  </div>
-                  <ul className="mt-6 space-y-3">
-                    {plan.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2 text-sm text-gray-600">
-                        <CheckCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-brand-500" />
-                        {f}
-                      </li>
-                    ))}
-                  </ul>
-                  <Link href="/auth/salon?mode=signup" className="block mt-8">
-                    <Button
-                      className="w-full"
-                      size="lg"
-                      variant={plan.featured ? "default" : "outline"}
-                    >
-                      {plan.cta}
-                    </Button>
-                  </Link>
-                </CardContent>
-              </Card>
-            ))}
+          <div className="mt-12">
+            <PlanGrid />
           </div>
         </div>
       </section>
@@ -263,7 +182,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <Footer />
     </div>
   );
 }

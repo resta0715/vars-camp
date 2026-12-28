@@ -1,53 +1,48 @@
-import { randomBytes } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { canAccessAdmin } from "@/lib/admin-access";
 import {
+  applyApprovedApplicationToProfile,
   buildPublicInstructorProfile,
-  submissionToPromotable,
+  upsertInstructorProfile,
   type ApplicationSource,
 } from "@/lib/promote-instructor-application";
+import { submissionLineUserId } from "@/lib/line-apply-link";
+import { attachLineUserToProfile } from "@/lib/line-followers";
+import { pushLineText } from "@/lib/line";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { InstructorApplicationStatus } from "@/types/database";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
+export const fetchCache = "force-no-store";
 
-async function findUserIdByEmail(email: string): Promise<string | null> {
-  const admin = createAdminClient();
-  let page = 1;
+async function setPendingSubmissionsForEmail(
+  admin: SupabaseClient,
+  email: string | null | undefined,
+  status: "approved" | "rejected"
+) {
+  const key = email?.trim().toLowerCase();
+  if (!key) return;
 
-  while (page <= 10) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw error;
-    const hit = data.users.find(
-      (user) => user.email?.toLowerCase() === email.toLowerCase()
-    );
-    if (hit) return hit.id;
-    if (data.users.length < 200) break;
-    page += 1;
-  }
+  const { data, error } = await admin
+    .from("instructor_application_submissions")
+    .select("id, email")
+    .eq("status", "pending");
 
-  return null;
-}
+  if (error) throw new Error(error.message);
 
-async function ensureAuthUserId(email: string, fullName: string): Promise<string> {
-  const admin = createAdminClient();
-  const existingId = await findUserIdByEmail(email);
-  if (existingId) return existingId;
+  const ids = (data || [])
+    .filter((row) => String(row.email || "").trim().toLowerCase() === key)
+    .map((row) => row.id as string);
+  if (ids.length === 0) return;
 
-  const password = randomBytes(24).toString("base64url");
-  const { data, error } = await admin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-    user_metadata: { full_name: fullName },
-  });
+  const { error: updateError } = await admin
+    .from("instructor_application_submissions")
+    .update({ status })
+    .in("id", ids);
 
-  if (error || !data.user) {
-    throw new Error(error?.message || "ユーザー作成に失敗しました");
-  }
-
-  return data.user.id;
+  if (updateError) throw new Error(updateError.message);
 }
 
 export async function POST(request: NextRequest) {
@@ -91,25 +86,18 @@ export async function POST(request: NextRequest) {
     const admin = createAdminClient();
 
     if (source === "member") {
+      const { data: member, error: fetchError } = await admin
+        .from("profiles")
+        .select("*")
+        .eq("id", id)
+        .single();
+
+      if (fetchError || !member) {
+        return NextResponse.json({ error: "申込が見つかりません" }, { status: 404 });
+      }
+
       if (status === "approved") {
-        const { data: member, error: fetchError } = await admin
-          .from("profiles")
-          .select("*")
-          .eq("id", id)
-          .single();
-
-        if (fetchError || !member) {
-          return NextResponse.json({ error: "申込が見つかりません" }, { status: 404 });
-        }
-
-        const { error } = await admin
-          .from("profiles")
-          .update(buildPublicInstructorProfile(member))
-          .eq("id", id);
-
-        if (error) {
-          return NextResponse.json({ error: error.message }, { status: 500 });
-        }
+        await upsertInstructorProfile(admin, id, buildPublicInstructorProfile(member));
       } else {
         const { error } = await admin
           .from("profiles")
@@ -118,6 +106,18 @@ export async function POST(request: NextRequest) {
 
         if (error) {
           return NextResponse.json({ error: error.message }, { status: 500 });
+        }
+      }
+
+      const decision: "approved" | "rejected" = status === "approved" ? "approved" : "rejected";
+      await setPendingSubmissionsForEmail(admin, member.email, decision);
+
+      if (status === "approved") {
+        try {
+          const { syncLineMenuByProfile } = await import("@/lib/line-menu");
+          await syncLineMenuByProfile(id);
+        } catch (err) {
+          console.error("[instructor approve side effects]", err);
         }
       }
 
@@ -135,18 +135,45 @@ export async function POST(request: NextRequest) {
     }
 
     if (status === "approved") {
-      const promotable = submissionToPromotable(submission);
-      const userId = await ensureAuthUserId(submission.email, submission.full_name);
-      const profilePayload = buildPublicInstructorProfile(promotable);
+      const userId = await applyApprovedApplicationToProfile(admin, submission, { overwrite: true });
+      await setPendingSubmissionsForEmail(admin, submission.email, "approved");
+      const { error: submissionUpdateError } = await admin
+        .from("instructor_application_submissions")
+        .update({ status: "approved" })
+        .eq("id", id);
 
-      const { error: profileError } = await admin
-        .from("profiles")
-        .update(profilePayload)
-        .eq("id", userId);
-
-      if (profileError) {
-        return NextResponse.json({ error: profileError.message }, { status: 500 });
+      if (submissionUpdateError) {
+        return NextResponse.json({ error: submissionUpdateError.message }, { status: 500 });
       }
+
+      try {
+        const lineUserId = submissionLineUserId(submission.line_user_id);
+        if (lineUserId) {
+          const attached = await attachLineUserToProfile({
+            lineUserId,
+            profileId: userId,
+            overwrite: true,
+          });
+          if (!attached.ok) {
+            console.error("[line instructor approved]", attached.error);
+          } else {
+            const pushed = await pushLineText(
+              lineUserId,
+              "講師登録を承認しました。メニューを講師用に切り替えました。予約とマイページは、このトークのメニューから開けます。",
+              "viewer"
+            );
+            if (!pushed.ok) {
+              console.error("[line instructor approved]", pushed.error);
+            }
+          }
+        }
+        const { syncLineMenuByProfile } = await import("@/lib/line-menu");
+        await syncLineMenuByProfile(userId);
+      } catch (err) {
+        console.error("[instructor approve side effects]", err);
+      }
+
+      return NextResponse.json({ success: true });
     }
 
     const { error: submissionUpdateError } = await admin

@@ -9,15 +9,23 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
+import { SINGLE_SESSION_PRICE_YEN } from "@/lib/pricing";
+import { requestZoomMeeting } from "@/lib/zoom-auto-meeting";
+import { AcademyDateTimeFields } from "@/components/scheduling/academy-datetime-fields";
+import { CategoryPicker } from "@/components/seminars/category-picker";
+import { TermsConsent } from "@/components/legal/terms-consent";
+import { jstLectureAt, type LectureHour } from "@/lib/academy-schedule";
 import {
   findScheduleConflict,
   isWithinAvailability,
   describeAvailability,
-  PG_EXCLUSION_VIOLATION,
   type ScheduledSeminarLite,
-  type ScheduledHoldLite,
 } from "@/lib/scheduling";
-import type { Category, Profile, InstructorAvailability } from "@/types/database";
+import {
+  validateCategorySelection,
+  type CategorySelection,
+} from "@/lib/seminar-taxonomy";
+import type { Profile, InstructorAvailability } from "@/types/database";
 
 const seminarTypes = [
   { value: "realtime", label: "ライブ研修", description: "Zoomでリアルタイム", icon: Video },
@@ -27,35 +35,42 @@ const seminarTypes = [
 
 export default function AdminNewSeminarPage() {
   const router = useRouter();
-  const [categories, setCategories] = useState<Category[]>([]);
   const [instructors, setInstructors] = useState<Profile[]>([]);
   const [slots, setSlots] = useState<InstructorAvailability[]>([]);
   const [instructorSeminars, setInstructorSeminars] = useState<ScheduledSeminarLite[]>([]);
-  const [instructorHolds, setInstructorHolds] = useState<ScheduledHoldLite[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [zoomAuto, setZoomAuto] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [form, setForm] = useState({
     instructor_id: "",
     title: "",
     description: "",
     seminar_type: "realtime",
-    category_id: "",
-    scheduled_at: "",
+    lecture_date: "",
+    lecture_hour: "" as LectureHour | "",
     duration_minutes: 60,
     capacity: "",
     location: "",
     zoom_meeting_id: "",
     zoom_passcode: "",
     recording_url: "",
-    price: 0,
+    price: SINGLE_SESSION_PRICE_YEN,
     tags: "",
+  });
+  const [categories, setCategories] = useState<CategorySelection>({
+    majorSlugs: [],
+    minorSlugs: [],
+    otherText: "",
   });
 
   useEffect(() => {
+    fetch("/api/zoom/meetings")
+      .then((r) => r.json())
+      .then((d) => setZoomAuto(!!d.configured))
+      .catch(() => {});
+
     const supabase = createClient();
-    supabase.from("categories").select("*").order("sort_order").then(({ data }) => {
-      if (data) setCategories(data);
-    });
     supabase.from("profiles").select("*").in("role", ["instructor", "admin"]).order("full_name").then(({ data }) => {
       if (data) setInstructors(data);
     });
@@ -65,27 +80,20 @@ export default function AdminNewSeminarPage() {
     if (!form.instructor_id) {
       setSlots([]);
       setInstructorSeminars([]);
-      setInstructorHolds([]);
       return;
     }
     const supabase = createClient();
     (async () => {
-      const [{ data: availability }, { data: seminars }, { data: holds }] = await Promise.all([
+      const [{ data: availability }, { data: seminars }] = await Promise.all([
         supabase.from("instructor_availability").select("*").eq("instructor_id", form.instructor_id),
         supabase
           .from("seminars")
           .select("id, title, scheduled_at, duration_minutes")
           .eq("instructor_id", form.instructor_id)
           .not("scheduled_at", "is", null),
-        supabase
-          .from("instructor_holds")
-          .select("id, title, starts_at, duration_minutes")
-          .eq("instructor_id", form.instructor_id)
-          .eq("status", "tentative"),
       ]);
       setSlots((availability as InstructorAvailability[]) || []);
       setInstructorSeminars((seminars as ScheduledSeminarLite[]) || []);
-      setInstructorHolds((holds as ScheduledHoldLite[]) || []);
     })();
   }, [form.instructor_id]);
 
@@ -95,62 +103,97 @@ export default function AdminNewSeminarPage() {
       alert("タイトルと講師は必須です");
       return;
     }
+    if (!agreed) {
+      setError("講師向け規約・利用ガイドに同意してください");
+      return;
+    }
+    const categoryError = validateCategorySelection(categories);
+    if (categoryError) {
+      setError(categoryError);
+      return;
+    }
 
-    if (form.seminar_type !== "ondemand" && form.scheduled_at) {
-      if (!isWithinAvailability(form.scheduled_at, form.duration_minutes, slots)) {
+    const scheduledAtIso =
+      form.seminar_type !== "ondemand" && form.lecture_date && form.lecture_hour
+        ? jstLectureAt(form.lecture_date, form.lecture_hour).toISOString()
+        : "";
+
+    if (form.seminar_type !== "ondemand" && form.lecture_date) {
+      if (!form.lecture_hour) {
+        setError("開始時刻（18時・19時・20時）を選んでください");
+        return;
+      }
+      if (!isWithinAvailability(scheduledAtIso, form.duration_minutes, slots)) {
         setError("選択した日時は、この講師の公開枠の範囲外です。公開枠内で設定してください。");
         return;
       }
       const conflict = findScheduleConflict(
-        form.scheduled_at,
+        scheduledAtIso,
         form.duration_minutes,
         instructorSeminars,
-        instructorHolds
+        []
       );
-      if (conflict) {
-        if (conflict.type === "seminar") {
-          const when = conflict.item.scheduled_at
-            ? new Date(conflict.item.scheduled_at).toLocaleString("ja-JP")
-            : "";
-          setError(`この時間帯は、この講師の既存研修「${conflict.item.title}」（${when}）と重複しています。`);
-        } else {
-          const when = new Date(conflict.item.starts_at).toLocaleString("ja-JP");
-          setError(
-            `この時間帯は、この講師の仮予約「${conflict.item.title || "（無題）"}」（${when}）と重複しています。`
-          );
-        }
+      if (conflict?.type === "seminar") {
+        const when = conflict.item.scheduled_at
+          ? new Date(conflict.item.scheduled_at).toLocaleString("ja-JP")
+          : "";
+        setError(`この時間帯は、この講師の既存研修「${conflict.item.title}」（${when}）と重複しています。`);
         return;
       }
     }
 
     setSaving(true);
 
-    const supabase = createClient();
-    const { error: insertError } = await supabase.from("seminars").insert({
-      instructor_id: form.instructor_id,
-      title: form.title,
-      description: form.description,
-      seminar_type: form.seminar_type,
-      category_id: form.category_id || null,
-      scheduled_at: form.scheduled_at || null,
-      duration_minutes: form.duration_minutes,
-      capacity: form.capacity ? parseInt(form.capacity) : null,
-      location: form.location || null,
-      zoom_meeting_id: form.zoom_meeting_id || null,
-      zoom_passcode: form.zoom_passcode || null,
-      recording_url: form.recording_url || null,
-      price: form.price,
-      tags: form.tags ? form.tags.split(",").map((t) => t.trim()) : [],
-      is_published: publish,
-      is_approved: true,
-    });
-
-    if (insertError) {
-      if (insertError.code === PG_EXCLUSION_VIOLATION) {
-        setError("この時間帯は他の研修と重複しているため保存できません。日時を変更してください。");
-      } else {
-        setError("保存に失敗しました: " + insertError.message);
+    let zoomMeetingId = form.zoom_meeting_id || null;
+    let zoomPasscode = form.zoom_passcode || null;
+    if (form.seminar_type === "realtime" && !zoomMeetingId) {
+      const created = await requestZoomMeeting({
+        topic: form.title,
+        startTime: scheduledAtIso,
+        durationMinutes: form.duration_minutes,
+        instructorId: form.instructor_id,
+      });
+      if (created.ok) {
+        zoomMeetingId = created.meetingId;
+        zoomPasscode = created.passcode || null;
+      } else if (created.configured) {
+        setError(
+          `${created.error} 下のミーティングIDを入力するか、もう一度保存してください。`
+        );
+        setSaving(false);
+        return;
       }
+    }
+
+    const response = await fetch("/api/instructor/seminars", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        instructor_id: form.instructor_id,
+        title: form.title,
+        description: form.description,
+        seminar_type: form.seminar_type,
+        major_slugs: categories.majorSlugs,
+        minor_slugs: categories.minorSlugs,
+        category_other_text: categories.otherText,
+        lecture_date: form.lecture_date || null,
+        lecture_hour: form.lecture_hour || null,
+        duration_minutes: form.duration_minutes,
+        capacity: form.capacity ? parseInt(form.capacity) : null,
+        location: form.location || null,
+        zoom_meeting_id: zoomMeetingId,
+        zoom_passcode: zoomPasscode,
+        recording_url: form.recording_url || null,
+        price: form.price,
+        tags: form.tags ? form.tags.split(",").map((t) => t.trim()) : [],
+        is_published: publish,
+        agreed_to_instructor_terms: true,
+      }),
+    });
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      setError(result.error || "保存に失敗しました");
       setSaving(false);
       return;
     }
@@ -233,24 +276,10 @@ export default function AdminNewSeminarPage() {
                 placeholder="研修の内容を記入"
               />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">カテゴリ</label>
-                <select
-                  value={form.category_id}
-                  onChange={(e) => update("category_id", e.target.value)}
-                  className="flex h-9 w-full rounded-md border border-gray-200 bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-500"
-                >
-                  <option value="">カテゴリを選択</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>{cat.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">タグ（カンマ区切り）</label>
-                <Input value={form.tags} onChange={(e) => update("tags", e.target.value)} placeholder="初心者向け, 経営者" />
-              </div>
+            <CategoryPicker value={categories} onChange={setCategories} />
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-gray-700">タグ（カンマ区切り）</label>
+              <Input value={form.tags} onChange={(e) => update("tags", e.target.value)} placeholder="初心者向け, 経営者" />
             </div>
           </CardContent>
         </Card>
@@ -260,22 +289,30 @@ export default function AdminNewSeminarPage() {
           <Card>
             <CardHeader><CardTitle className="text-base">日程</CardTitle></CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">開催日時</label>
-                  <Input type="datetime-local" value={form.scheduled_at} onChange={(e) => update("scheduled_at", e.target.value)} />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">研修時間（分）</label>
-                  <Input type="number" min={15} step={15} value={form.duration_minutes} onChange={(e) => update("duration_minutes", parseInt(e.target.value))} />
-                </div>
+              <AcademyDateTimeFields
+                lectureDate={form.lecture_date}
+                lectureHour={form.lecture_hour}
+                categoryId=""
+                minorSlugs={categories.minorSlugs}
+                instructorId={form.instructor_id}
+                durationMinutes={form.duration_minutes}
+                onDateChange={(value) => update("lecture_date", value)}
+                onHourChange={(value) => update("lecture_hour", value)}
+              />
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-gray-700">研修時間（分）</label>
+                <Input type="number" min={15} step={15} value={form.duration_minutes} onChange={(e) => update("duration_minutes", parseInt(e.target.value))} />
               </div>
-              {slots.length > 0 && (
-                <div className="rounded-lg border border-brand-100 bg-brand-50 p-3">
-                  <p className="flex items-center gap-1.5 text-xs font-semibold text-brand-700">
+              <div className="rounded-lg border border-gray-200 bg-white p-3">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
                     <Clock className="h-3.5 w-3.5" />
-                    この講師の公開枠（この範囲内で設定してください）
+                    公開枠は講師の公開枠画面で変更
                   </p>
+                  {slots.length === 0 && (
+                    <p className="mt-1 text-xs text-brand-800">
+                      未設定のため、水〜土 18:00〜21:00 が初期値です。
+                    </p>
+                  )}
                   <ul className="mt-2 flex flex-wrap gap-1.5">
                     {describeAvailability(slots).map((label, i) => (
                       <li key={i}>
@@ -284,7 +321,6 @@ export default function AdminNewSeminarPage() {
                     ))}
                   </ul>
                 </div>
-              )}
               {form.seminar_type === "in_person" && (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
@@ -309,6 +345,11 @@ export default function AdminNewSeminarPage() {
           <CardContent className="space-y-4">
             {form.seminar_type === "realtime" && (
               <div className="space-y-3">
+                <p className="text-xs text-gray-500">
+                  {zoomAuto
+                    ? "空欄のまま保存すると Zoom ミーティングを自動作成します。失敗したときは ID を手入力してください。"
+                    : "Zoom ミーティングID / パスコードを入力してください。"}
+                </p>
                 <div>
                   <label className="mb-1.5 block text-sm font-medium text-gray-700">Zoom ミーティングID</label>
                   <Input value={form.zoom_meeting_id} onChange={(e) => update("zoom_meeting_id", e.target.value)} placeholder="123 4567 8901" />
@@ -318,6 +359,9 @@ export default function AdminNewSeminarPage() {
                   <Input value={form.zoom_passcode} onChange={(e) => update("zoom_passcode", e.target.value)} placeholder="例: 1a2b3c" />
                 </div>
                 <p className="text-xs text-gray-500">受講者はサイト内で視聴します（生URL非公開）。</p>
+                <p className="text-xs text-gray-500">
+                  アンケートでアーカイブ「可能」の講師は、この作成時にクラウド自動録画が付きます。終了後、YouTubeの限定公開にして視聴ページへ戻します。
+                </p>
               </div>
             )}
             {form.seminar_type === "ondemand" && (
@@ -337,11 +381,11 @@ export default function AdminNewSeminarPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">料金</CardTitle>
-            <CardDescription>サブスク会員は無料。無料会員向けの単発価格です。</CardDescription>
+            <CardDescription>サブスク会員は無料。無料会員向けの単発価格です。標準は {SINGLE_SESSION_PRICE_YEN.toLocaleString()} 円です。</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="max-w-xs">
-              <Input type="number" min={0} step={100} value={form.price} onChange={(e) => update("price", parseInt(e.target.value) || 0)} placeholder="0 = 無料" />
+              <Input type="number" min={0} step={100} value={form.price} onChange={(e) => update("price", parseInt(e.target.value) || 0)} placeholder={`${SINGLE_SESSION_PRICE_YEN} / 0 = 無料`} />
             </div>
           </CardContent>
         </Card>
@@ -353,12 +397,19 @@ export default function AdminNewSeminarPage() {
           </div>
         )}
 
+        <TermsConsent
+          checked={agreed}
+          onChange={setAgreed}
+          href="/terms/instructor"
+          label="講師向け規約・利用ガイド"
+        />
+
         {/* Actions */}
         <div className="flex gap-3 justify-end pt-2 pb-8">
-          <Button variant="outline" onClick={() => handleSubmit(false)} disabled={saving || !form.title || !form.instructor_id}>
+          <Button variant="outline" onClick={() => handleSubmit(false)} disabled={saving || !form.title || !form.instructor_id || !agreed}>
             下書き保存
           </Button>
-          <Button onClick={() => handleSubmit(true)} disabled={saving || !form.title || !form.instructor_id}>
+          <Button onClick={() => handleSubmit(true)} disabled={saving || !form.title || !form.instructor_id || !agreed}>
             <Save className="mr-1.5 h-4 w-4" />
             {saving ? "保存中..." : "公開する"}
           </Button>

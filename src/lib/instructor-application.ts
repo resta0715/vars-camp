@@ -7,7 +7,6 @@ export const INTEREST_LEVELS = [
 ] as const;
 
 export const TIME_SLOTS = [
-  { value: "17:00", label: "17時から" },
   { value: "18:00", label: "18時から" },
   { value: "19:00", label: "19時から" },
   { value: "20:00", label: "20時から" },
@@ -31,6 +30,10 @@ export const ARCHIVE_PERMISSIONS = [
   { value: "yes", label: "可能" },
   { value: "no", label: "不可" },
 ] as const;
+
+export function allowsArchive(permission: string | null | undefined): boolean {
+  return permission === "yes";
+}
 
 export const LECTURE_FREQUENCIES = [
   { value: "monthly_2", label: "月2回" },

@@ -56,11 +56,13 @@ export function Header({ user: userProp }: HeaderProps) {
     router.refresh();
   };
 
+  const mypageHref = user?.role === "instructor" ? "/instructor" : "/dashboard";
+
   return (
     <header className="sticky top-0 z-50 w-full border-b border-gray-200 bg-white/80 backdrop-blur-lg">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Logo */}
-        <Link href={user ? "/dashboard" : "/"} className="flex items-center gap-2">
+        <Link href={user ? mypageHref : "/"} className="flex items-center gap-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg gradient-brand">
             <BookOpen className="h-5 w-5 text-white" />
           </div>
@@ -81,6 +83,12 @@ export function Header({ user: userProp }: HeaderProps) {
             className="text-sm font-medium text-gray-600 hover:text-brand-600 transition-colors"
           >
             研修一覧
+          </Link>
+          <Link
+            href="/pricing"
+            className="text-sm font-medium text-gray-600 hover:text-brand-600 transition-colors"
+          >
+            料金プラン
           </Link>
           <Link
             href="/instructors"
@@ -112,7 +120,7 @@ export function Header({ user: userProp }: HeaderProps) {
                   </Button>
                 </Link>
               )}
-              <Link href="/dashboard">
+              <Link href={mypageHref}>
                 <Button size="sm">
                   <User className="mr-1.5 h-3.5 w-3.5" />
                   マイページ
@@ -135,7 +143,7 @@ export function Header({ user: userProp }: HeaderProps) {
                 </Button>
               </Link>
               <Link href="/auth/salon?mode=signup">
-                <Button size="sm">美容師会員登録</Button>
+                <Button size="sm">視聴者登録</Button>
               </Link>
             </div>
           )}
@@ -173,6 +181,13 @@ export function Header({ user: userProp }: HeaderProps) {
               研修一覧
             </Link>
             <Link
+              href="/pricing"
+              className="rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
+              onClick={() => setMobileOpen(false)}
+            >
+              料金プラン
+            </Link>
+            <Link
               href="/instructors"
               className="rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
               onClick={() => setMobileOpen(false)}
@@ -206,7 +221,7 @@ export function Header({ user: userProp }: HeaderProps) {
                     講師パネル
                   </Link>
                 )}
-                <Link href="/dashboard" onClick={() => setMobileOpen(false)}>
+                <Link href={mypageHref} onClick={() => setMobileOpen(false)}>
                   <Button className="w-full" size="sm">
                     マイページ
                   </Button>
@@ -221,7 +236,7 @@ export function Header({ user: userProp }: HeaderProps) {
             ) : (
               <Link href="/auth/salon" onClick={() => setMobileOpen(false)}>
                 <Button className="w-full" size="sm">
-                  ログイン / 無料登録
+                  ログイン / 視聴者登録
                 </Button>
               </Link>
             )}

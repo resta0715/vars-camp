@@ -11,6 +11,7 @@ type Props = {
   onAvatarUrlChange: (url: string) => void;
   uploadSessionId: string;
   onError?: (message: string) => void;
+  disabled?: boolean;
 };
 
 export function InstructorPhotoUpload({
@@ -18,13 +19,14 @@ export function InstructorPhotoUpload({
   onAvatarUrlChange,
   uploadSessionId,
   onError,
+  disabled,
 }: Props) {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
   const handleFile = async (file: File | undefined) => {
-    if (!file) return;
+    if (disabled || !file) return;
 
     const validationError = validateInstructorPhotoFile(file);
     if (validationError) {
@@ -92,6 +94,7 @@ export function InstructorPhotoUpload({
             accept="image/*"
             capture="user"
             className="hidden"
+            disabled={disabled}
             onChange={(e) => void handleFile(e.target.files?.[0])}
           />
           <input
@@ -99,6 +102,7 @@ export function InstructorPhotoUpload({
             type="file"
             accept="image/*"
             className="hidden"
+            disabled={disabled}
             onChange={(e) => void handleFile(e.target.files?.[0])}
           />
           <div className="flex flex-wrap gap-2">
@@ -107,7 +111,7 @@ export function InstructorPhotoUpload({
               variant="outline"
               size="sm"
               onClick={() => cameraInputRef.current?.click()}
-              disabled={uploading}
+              disabled={uploading || disabled}
             >
               {uploading ? (
                 <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
@@ -121,7 +125,7 @@ export function InstructorPhotoUpload({
               variant="outline"
               size="sm"
               onClick={() => fileInputRef.current?.click()}
-              disabled={uploading}
+              disabled={uploading || disabled}
             >
               {uploading ? (
                 <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
@@ -135,8 +139,8 @@ export function InstructorPhotoUpload({
             <button
               type="button"
               onClick={() => onAvatarUrlChange("")}
-              className="text-left text-xs text-gray-400 hover:text-red-500"
-              disabled={uploading}
+              className="text-left text-xs text-gray-400 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={uploading || disabled}
             >
               画像を削除
             </button>

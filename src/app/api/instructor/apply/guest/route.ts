@@ -7,8 +7,16 @@ import {
   industryLinksToWebsiteUrls,
 } from "@/lib/instructor-application";
 import type { InstructorApplicationFormData } from "@/lib/instructor-application";
+import { isMissingLineUserColumn, readInstructorApplyToken } from "@/lib/line-apply-link";
 
-type GuestPayload = InstructorApplicationFormData & { email: string };
+type GuestPayload = InstructorApplicationFormData & {
+  email: string;
+  agreed_to_instructor_terms?: boolean;
+  line_token?: string;
+};
+
+const LINE_REQUIRED =
+  "公式LINEのトークで「講師登録」と送って届いたページから申し込んでください。";
 
 export async function POST(request: Request) {
   let body: GuestPayload;
@@ -20,6 +28,12 @@ export async function POST(request: Request) {
 
   if (!body.email?.trim()) {
     return NextResponse.json({ error: "メールアドレスは必須です" }, { status: 400 });
+  }
+  if (body.agreed_to_instructor_terms !== true) {
+    return NextResponse.json(
+      { error: "講師向け規約・利用ガイドへの同意が必要です" },
+      { status: 400 }
+    );
   }
 
   const validationError = validateApplicationPayload(body);
@@ -34,10 +48,45 @@ export async function POST(request: Request) {
 
   const industries = industryLinksToIndustries(industryLinks);
   const website_urls = industryLinksToWebsiteUrls(industryLinks);
+  const linked = readInstructorApplyToken(body.line_token?.trim() || "");
+  if (!linked) {
+    return NextResponse.json({ error: LINE_REQUIRED }, { status: 400 });
+  }
 
   const admin = createAdminClient();
-  const { error } = await admin.from("instructor_application_submissions").insert({
-    email: body.email.trim(),
+  const email = body.email.trim();
+  const lineLookup = await admin
+    .from("instructor_application_submissions")
+    .select("id")
+    .eq("line_user_id", linked.lineUserId)
+    .eq("status", "pending")
+    .limit(1);
+  const missingLineColumn = isMissingLineUserColumn(lineLookup.error);
+  if (missingLineColumn) {
+    console.error("[instructor apply] line_user_id column is missing; LINE id is not stored");
+  }
+  if (lineLookup.error && !missingLineColumn) {
+    return NextResponse.json({ error: lineLookup.error.message }, { status: 500 });
+  }
+
+  const { data: sameEmail, error: emailError } = await admin
+    .from("instructor_application_submissions")
+    .select("id")
+    .eq("email", email)
+    .eq("status", "pending")
+    .limit(1);
+  if (emailError) {
+    return NextResponse.json({ error: emailError.message }, { status: 500 });
+  }
+  if ((lineLookup.data && lineLookup.data.length > 0) || (sameEmail && sameEmail.length > 0)) {
+    return NextResponse.json(
+      { error: "この公式LINE、またはこのメールアドレスの申込は、すでに受け付けています。承認をお待ちください。" },
+      { status: 400 }
+    );
+  }
+
+  const row: Record<string, unknown> = {
+    email,
     full_name: body.full_name.trim(),
     avatar_url: body.avatar_url?.trim() || null,
     salon_name: "",
@@ -59,7 +108,18 @@ export async function POST(request: Request) {
     contact_preference: body.contact_preference,
     line_intro_ok: body.line_intro_ok ?? null,
     application_notes: body.application_notes?.trim() || null,
-  });
+    status: "pending",
+  };
+  if (!missingLineColumn) {
+    row.line_user_id = linked.lineUserId;
+  }
+
+  let { error } = await admin.from("instructor_application_submissions").insert(row);
+  if (error && isMissingLineUserColumn(error)) {
+    delete row.line_user_id;
+    console.error("[instructor apply] line_user_id column is missing; LINE id is not stored");
+    ({ error } = await admin.from("instructor_application_submissions").insert(row));
+  }
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

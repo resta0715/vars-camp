@@ -3,12 +3,14 @@
 import { Suspense, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { BookOpen, KeyRound, Loader2, Scissors } from "lucide-react";
+import { BookOpen, KeyRound, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
 import { BrandName } from "@/components/layout/brand-name";
+import { LINE_SUPABASE_PROVIDER } from "@/lib/line-auth-provider";
+import { AUTH_FAILED_MESSAGE, isLineConnectPath } from "@/lib/line-connect";
 import {
   SALON_TEST_EMAIL,
   SALON_TEST_ID,
@@ -95,7 +97,7 @@ function SalonTestLoginForm() {
     <div className="rounded-xl border-2 border-dashed border-brand-300 bg-brand-50 p-4">
       <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-brand-700">
         <KeyRound className="h-3.5 w-3.5" />
-        美容師テストログイン（デモ用）
+        視聴者テストログイン（デモ用）
       </p>
       {testError && (
         <div className="mb-2 rounded bg-red-100 px-3 py-1.5 text-xs text-red-700">{testError}</div>
@@ -191,26 +193,29 @@ function SalonLoginForm() {
   const searchParams = useSearchParams();
   const isSignup = searchParams.get("mode") === "signup";
   const redirect = searchParams.get("redirect") || "/dashboard";
+  const hideLineLogin = isLineConnectPath(redirect);
+  const failed = searchParams.get("error") === "auth_failed";
   const [loading, setLoading] = useState<string | null>(null);
+  const [oauthError, setOauthError] = useState<string | null>(null);
+  const shownError = oauthError || (failed ? AUTH_FAILED_MESSAGE : null);
 
   const handleLogin = async (provider: "google" | "line") => {
     setLoading(provider);
+    setOauthError(null);
     const supabase = createClient();
-    const callbackUrl = `${window.location.origin}/api/auth/callback?redirect=${redirect}`;
+    const callbackUrl = `${window.location.origin}/api/auth/callback?redirect=${encodeURIComponent(redirect)}&from=${encodeURIComponent(window.location.pathname)}`;
 
-    if (provider === "google") {
-      await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: callbackUrl },
-      });
-    } else {
-      await supabase.auth.signInWithOAuth({
-        provider: "kakao" as any,
-        options: {
-          redirectTo: callbackUrl,
-          scopes: "profile openid email",
-        },
-      });
+    const { error } = await supabase.auth.signInWithOAuth(
+      provider === "google"
+        ? { provider: "google", options: { redirectTo: callbackUrl } }
+        : {
+            provider: LINE_SUPABASE_PROVIDER,
+            options: { redirectTo: callbackUrl, scopes: "openid profile" },
+          }
+    );
+    if (error) {
+      setOauthError(error.message || AUTH_FAILED_MESSAGE);
+      setLoading(null);
     }
   };
 
@@ -224,18 +229,21 @@ function SalonLoginForm() {
           <BrandName className="text-2xl font-bold text-gray-900" />
         </Link>
         <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-brand-100">
-          <Scissors className="h-5 w-5 text-brand-700" />
+          <BookOpen className="h-5 w-5 text-brand-700" />
         </div>
         <CardTitle className="text-xl">
-          {isSignup ? "美容師会員登録" : "美容室・美容師ログイン"}
+          {isSignup ? "視聴者登録" : "視聴者ログイン"}
         </CardTitle>
         <CardDescription>
           {isSignup
-            ? "研修の予約・視聴をする美容師の方向けです。"
-            : "美容室・美容師の方はこちらからログインしてください。"}
+            ? "LINEまたはGoogleで登録します。LINE ID・登録日は自動で保存され、続けて氏名とサロン情報を入力します。"
+            : "講習を視聴する方はこちらからログインしてください。"}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {shownError && (
+          <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{shownError}</div>
+        )}
         <div className="rounded-lg border border-brand-100 bg-brand-50/60 px-4 py-3 text-sm text-gray-700">
           <p>
             講師として登壇したい方は
@@ -245,6 +253,13 @@ function SalonLoginForm() {
             からお申し込みください。
           </p>
         </div>
+
+        {hideLineLogin && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            ここでは <strong className="font-semibold">Google でログイン</strong> してください。
+            LINEログインを押すと別の会員が作られ、いまのアカウントに結びつきません。
+          </div>
+        )}
 
         <Button
           variant="outline"
@@ -257,16 +272,18 @@ function SalonLoginForm() {
           {loading === "google" ? "接続中..." : isSignup ? "Google で登録" : "Google でログイン"}
         </Button>
 
-        <Button
-          variant="outline"
-          size="lg"
-          className="w-full justify-center gap-3 text-base border-[#06C755] text-[#06C755] hover:bg-[#06C755]/5"
-          onClick={() => handleLogin("line")}
-          disabled={loading !== null}
-        >
-          <LineIcon />
-          {loading === "line" ? "接続中..." : isSignup ? "LINE で登録" : "LINE でログイン"}
-        </Button>
+        {!hideLineLogin && (
+          <Button
+            variant="outline"
+            size="lg"
+            className="w-full justify-center gap-3 text-base border-[#06C755] text-[#06C755] hover:bg-[#06C755]/5"
+            onClick={() => handleLogin("line")}
+            disabled={loading !== null}
+          >
+            <LineIcon />
+            {loading === "line" ? "接続中..." : isSignup ? "LINE で登録" : "LINE でログイン"}
+          </Button>
+        )}
 
         {!isSignup && (
           <>
@@ -295,7 +312,7 @@ function SalonLoginForm() {
             <p className="text-sm text-gray-500">
               アカウントをお持ちでないですか？{" "}
               <Link href="/auth/salon?mode=signup" className="text-brand-600 hover:underline">
-                美容師会員登録
+                視聴者登録
               </Link>
             </p>
           )}

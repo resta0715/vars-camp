@@ -4,9 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, CalendarClock, Loader2 } from "lucide-react";
-import { Header } from "@/components/layout/header";
 import { AvailabilitySlotsPanel } from "@/components/scheduling/availability-slots-panel";
-import { InstructorHoldsPanel } from "@/components/scheduling/instructor-holds-panel";
 import { createClient } from "@/lib/supabase/client";
 
 export default function InstructorAvailabilityPage() {
@@ -30,7 +28,7 @@ export default function InstructorAvailabilityPage() {
         .eq("id", user.id)
         .single();
       if (!profile || !["instructor", "admin"].includes(profile.role)) {
-        router.replace("/dashboard");
+        router.replace("/api/auth/adopt-instructor?redirect=/instructor/availability");
         return;
       }
       setUserId(user.id);
@@ -40,7 +38,7 @@ export default function InstructorAvailabilityPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50 text-gray-400">
+      <div className="flex flex-1 items-center justify-center bg-gray-50 text-gray-400">
         <Loader2 className="mr-2 h-5 w-5 animate-spin" />
         読み込み中...
       </div>
@@ -48,9 +46,7 @@ export default function InstructorAvailabilityPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50">
-      <Header />
-
+    <div className="flex flex-1 flex-col bg-gray-50">
       <main className="flex-1">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <Link
@@ -64,21 +60,16 @@ export default function InstructorAvailabilityPage() {
           <div className="mb-8">
             <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900">
               <CalendarClock className="h-7 w-7 text-brand-600" />
-              スケジュール管理
+              公開枠
             </h1>
             <p className="mt-1 text-gray-500">
-              予約可能な公開枠の設定と、研修確定前の仮予約（時間ブロック）ができます。
+              未設定のままでも、水〜土 18時・19時・20時に申請できます。曜日を絞るときだけ、ここで登録してください。日時の申請は「講習を申請する」から行います。
             </p>
           </div>
 
-          <section className="mb-12">
-            <h2 className="mb-4 text-lg font-semibold text-gray-900">公開枠（予約可能な時間帯）</h2>
-            {userId && <AvailabilitySlotsPanel instructorId={userId} selfManaged />}
-          </section>
-
           <section>
-            <h2 className="mb-4 text-lg font-semibold text-gray-900">仮予約（時間を押さえる）</h2>
-            {userId && <InstructorHoldsPanel instructorId={userId} />}
+            <h2 className="mb-4 text-lg font-semibold text-gray-900">予約可能な時間帯</h2>
+            {userId && <AvailabilitySlotsPanel instructorId={userId} selfManaged />}
           </section>
         </div>
       </main>

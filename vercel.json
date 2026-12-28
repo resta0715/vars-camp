@@ -1,0 +1,13 @@
+{
+  "regions": ["hnd1"],
+  "crons": [
+    {
+      "path": "/api/cron/subscription-renewal-alerts",
+      "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/youtube/upload",
+      "schedule": "*/15 * * * *"
+    }
+  ]
+}
