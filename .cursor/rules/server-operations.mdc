@@ -1,0 +1,63 @@
+---
+description: このDebianサーバー上の全アプリ共通の運用・デプロイ・GitHub同期の基本仕様
+alwaysApply: true
+---
+
+# サーバー共通運用仕様（全アプリ横断）
+
+このルールは `/home/kota` 配下で稼働する **すべてのアプリ（複数リポジトリ）共通**の運用知識。
+個別アプリ固有の詳細（ポート・パス）は各リポジトリの `deploy.mdc` 等を優先し、本ルールは全体の前提として扱う。
+
+## 本番サーバー
+
+| 項目 | 値 |
+|---|---|
+| SSH 接続先 | `kota@157.7.193.47`（ポート 22） |
+| アプリ配置 | `/home/kota/<アプリ名>`（各アプリが独立ディレクトリ・独立GitHubリポジトリ） |
+| クラウドエージェント用SSH鍵 | シークレット `DEPLOY_SSH_KEY`（`printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key; chmod 600`） |
+
+- ドメインは Cloudflare 経由のため、SSH は **実IP `157.7.193.47` に直接**行う（ドメインへのSSHは通らない）。
+
+## プロセス管理は systemd（user サービス）が正
+
+- 常駐アプリ・常駐ループは **systemd の user サービス**で管理されている（`systemctl --user ...`）。
+- 主なサービス（2026-07 時点、実態は `systemctl --user list-units` で確認）:
+  - `streamlit-opinion-box.service` … opinion-box（Re本体, port **8501**, https://hair-re.nail-reyel.fun）
+  - `nail-fc-portal`（streamlit, port **8502**）
+  - `tsukimisou-order.service`（Next.js + FastAPI）
+  - `auto-git-save.service` … opinion-box の自動コミット＆push ループ
+- **再起動は必ず systemd で行う**:
+  ```bash
+  systemctl --user restart <service>       # 例: streamlit-opinion-box.service
+  systemctl --user status  <service>
+  ```
+- ⚠️ `Restart=always` が付いているため、`fuser -k` や `pkill`、tmux で個別に殺す/起動する方法は **systemd の自動復活と競合し二重起動を招く**。使わないこと。
+- ⚠️ 常駐ループ（auto-git-save 等）を `nohup ... &` で手動起動しない。**systemd 管理外の孤児プロセスが増え二重実行**になる。停止・再起動は `systemctl --user` のみ。
+
+## GitHub と本番は乖離しうる（最重要）
+
+- 歴史的に `auto_git_save.sh` が**ローカルコミットのみで push していなかった**ため、本番の `main` が GitHub より大きく先行する事故があった（opinion-box で 1466 コミットの乖離）。
+- そのため:
+  - **GitHub の古いコードを基準に PR を作って main へマージしない**（本番の新機能を巻き戻す危険）。マージ前に必ず乖離を確認する:
+    ```bash
+    git fetch origin main && git rev-list --left-right --count origin/main...main   # 0 0 なら一致
+    ```
+  - デプロイは原則 **本番サーバー上の最新ファイルに直接変更を適用**する（下記フロー）。
+- 現在は opinion-box の `auto-git-save.service` が**コミット後に自動 push**するよう修正済み（乖離の再発防止）。同様の自動保存を他アプリに導入する場合も push まで含めること。
+
+## デプロイ手順（本番直接編集方式・推奨）
+
+1. 本番の対象ファイルを取得して現状把握（`scp` で読む。GitHubの内容と異なる前提で）。
+2. 最新ファイルに変更を適用。
+3. **バックアップ**：`cp <path> <path>.bak_$(date +%Y%m%d_%H%M%S)`。
+4. `scp` でアップロード。
+5. **構文チェック**（venv の Python 等でアプリに応じて）。
+6. バックアップと `diff` で意図どおり確認。
+7. **systemd で再起動**（`systemctl --user restart <service>`）。
+8. **ヘルスチェック**（例: `curl -s -o /dev/null -w 'HTTP %{http_code}\n' http://localhost:<port>/_stcore/health` → 200）。
+9. 本番リポジトリで**対象ファイルのみ** commit（`git add <path>`）。`git add .` は使わない。push は乖離影響があるため方針に従う。
+
+## 安全ガード（全アプリ共通）
+
+- 本番サービスへの影響操作（**再起動 / push / DB書き込み / 外部API送信 / パッケージ導入 / cron・systemd 変更**）は、実行前にユーザーの承認を得る。
+- 読み取り・調査・構文チェック・バックアップ・`git status/diff/log` は承認不要。

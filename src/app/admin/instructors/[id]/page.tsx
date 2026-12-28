@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { format } from "date-fns";
 import { ja } from "date-fns/locale";
 import {
@@ -15,6 +14,14 @@ import {
   Sparkles,
   UserCircle,
 } from "lucide-react";
+import { AdminZoomJoin } from "@/components/admin/admin-zoom-join";
+import { NamePublicToggle } from "@/components/admin/name-public-toggle";
+import { RemoveInstructorButton } from "@/components/admin/remove-instructor-button";
+import { InstructorAvatar } from "@/components/instructors/instructor-avatar";
+import {
+  fetchApprovedApplicationsByEmailSafe,
+  mergeAdminInstructor,
+} from "@/lib/instructor-profile-view";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -60,6 +67,9 @@ type SeminarRow = {
   duration_minutes: number;
   is_published: boolean;
   is_approved: boolean;
+  zoom_url: string | null;
+  zoom_meeting_id: string | null;
+  zoom_passcode: string | null;
   category: { name: string; color: string } | null;
 };
 
@@ -79,13 +89,25 @@ export default async function AdminInstructorDetailPage({
 
   if (!instructor) notFound();
 
-  const profile = instructor as Profile;
+  const rawProfile = instructor as Profile;
+  const applications = await fetchApprovedApplicationsByEmailSafe(
+    [rawProfile.email],
+    supabase
+  );
+  const application = rawProfile.email
+    ? applications.get(rawProfile.email.toLowerCase())
+    : undefined;
+  const profile = mergeAdminInstructor(rawProfile, application);
   const industryLinks = parseIndustryLinksFromProfile(profile);
+  const avatarUrl = profile.avatar_url;
+  const filledFromApplication =
+    !!application &&
+    (!rawProfile.strengths || !rawProfile.avatar_url || !rawProfile.salon_location);
 
   const { data: seminarRows } = await supabase
     .from("seminars")
     .select(
-      "id, title, seminar_type, scheduled_at, duration_minutes, is_published, is_approved, category:categories!seminars_category_id_fkey(name, color)"
+      "id, title, seminar_type, scheduled_at, duration_minutes, is_published, is_approved, zoom_url, zoom_meeting_id, zoom_passcode, category:categories!seminars_category_id_fkey(name, color)"
     )
     .eq("instructor_id", id)
     .order("scheduled_at", { ascending: false });
@@ -100,6 +122,9 @@ export default async function AdminInstructorDetailPage({
       duration_minutes: row.duration_minutes,
       is_published: row.is_published,
       is_approved: row.is_approved,
+      zoom_url: row.zoom_url,
+      zoom_meeting_id: row.zoom_meeting_id,
+      zoom_passcode: row.zoom_passcode,
       category: category ?? null,
     };
   });
@@ -117,31 +142,28 @@ export default async function AdminInstructorDetailPage({
         講師一覧に戻る
       </Link>
 
+      {filledFromApplication && (
+        <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          一部の項目は講師申込の内容で補っています。承認済みの申込は講師アカウントにも反映されます。
+        </p>
+      )}
+
       <Card>
         <CardContent className="pt-6">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-            <div className="relative mx-auto h-24 w-24 flex-shrink-0 overflow-hidden rounded-full border border-gray-100 bg-gray-100 sm:mx-0">
-              {profile.avatar_url ? (
-                <Image
-                  src={profile.avatar_url}
-                  alt={profile.full_name || "講師"}
-                  fill
-                  sizes="96px"
-                  className="object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center">
-                  <UserCircle className="h-14 w-14 text-gray-300" />
-                </div>
-              )}
-            </div>
+            <InstructorAvatar
+              name={profile.full_name}
+              src={avatarUrl}
+              className="mx-auto h-24 w-24 sm:mx-0"
+              fallbackClassName="text-2xl"
+            />
             <div className="min-w-0 flex-1 text-center sm:text-left">
               <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
                 <h1 className="text-2xl font-bold text-gray-900">
                   {profile.full_name || "名前未設定"}
                 </h1>
                 <Badge variant="secondary">
-                  {roleLabels[profile.role] || profile.role}
+                  {profile.role ? roleLabels[profile.role as UserRole] || profile.role : "未設定"}
                 </Badge>
                 <Badge
                   variant="secondary"
@@ -156,6 +178,11 @@ export default async function AdminInstructorDetailPage({
                 {applicationStatus && (
                   <Badge variant="secondary" className={applicationStatus.className}>
                     申込 {applicationStatus.label}
+                  </Badge>
+                )}
+                {profile.is_public && !profile.name_public && (
+                  <Badge variant="secondary" className="bg-amber-50 text-amber-800">
+                    名前非表示
                   </Badge>
                 )}
               </div>
@@ -182,6 +209,16 @@ export default async function AdminInstructorDetailPage({
                     {[profile.salon_location, profile.salon_name].filter(Boolean).join(" / ")}
                   </p>
                 )}
+                <p className="flex items-center justify-center gap-1.5 sm:justify-start">
+                  {rawProfile.line_user_id ? "LINE接続済" : "LINE未接続"}
+                  <span className="text-gray-400">
+                    （手で結ぶ場合は
+                    <Link href="/admin/line?tab=instructor" className="mx-1 text-brand-600 hover:underline">
+                      公式LINE
+                    </Link>
+                    から）
+                  </span>
+                </p>
               </div>
               {profile.is_public && (
                 <p className="mt-3">
@@ -194,6 +231,16 @@ export default async function AdminInstructorDetailPage({
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Link>
                 </p>
+              )}
+              <NamePublicToggle
+                instructorId={profile.id}
+                initial={profile.name_public !== false}
+              />
+              {rawProfile.role !== "admin" && (
+                <RemoveInstructorButton
+                  instructorId={profile.id}
+                  instructorName={profile.full_name || ""}
+                />
               )}
             </div>
           </div>
@@ -316,24 +363,26 @@ export default async function AdminInstructorDetailPage({
         ) : (
           <div className="space-y-3">
             {seminars.map((s) => (
-              <Link key={s.id} href={`/seminars/${s.id}`}>
-                <Card className="transition-shadow hover:shadow-md">
-                  <CardContent className="flex items-center gap-3 py-4">
-                    <div
-                      className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg text-white"
-                      style={{ backgroundColor: s.category?.color || "#9333ea" }}
-                    >
-                      <Calendar className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-gray-900">{s.title}</p>
-                      <p className="text-xs text-gray-500">
-                        {seminarTypeLabels[s.seminar_type] || s.seminar_type}
-                        {s.category?.name ? ` ・ ${s.category.name}` : ""}
-                        {s.scheduled_at &&
-                          ` ・ ${format(new Date(s.scheduled_at), "M/d（E）HH:mm", { locale: ja })}`}
-                      </p>
-                    </div>
+              <Card key={s.id} className="transition-shadow hover:shadow-md">
+                <CardContent className="py-4">
+                  <div className="flex items-center gap-3">
+                    <Link href={`/seminars/${s.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                      <div
+                        className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg text-white"
+                        style={{ backgroundColor: s.category?.color || "#9333ea" }}
+                      >
+                        <Calendar className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium text-gray-900">{s.title}</p>
+                        <p className="text-xs text-gray-500">
+                          {seminarTypeLabels[s.seminar_type] || s.seminar_type}
+                          {s.category?.name ? ` ・ ${s.category.name}` : ""}
+                          {s.scheduled_at &&
+                            ` ・ ${format(new Date(s.scheduled_at), "M/d（E）HH:mm", { locale: ja })}`}
+                        </p>
+                      </div>
+                    </Link>
                     <div className="flex flex-shrink-0 flex-col items-end gap-1">
                       <Badge
                         variant="secondary"
@@ -356,9 +405,17 @@ export default async function AdminInstructorDetailPage({
                         {s.is_approved ? "承認済" : "未承認"}
                       </Badge>
                     </div>
-                  </CardContent>
-                </Card>
-              </Link>
+                  </div>
+                  <div className="mt-3">
+                    <AdminZoomJoin
+                      zoomUrl={s.zoom_url}
+                      zoomMeetingId={s.zoom_meeting_id}
+                      zoomPasscode={s.zoom_passcode}
+                      seminarType={s.seminar_type}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
             ))}
           </div>
         )}

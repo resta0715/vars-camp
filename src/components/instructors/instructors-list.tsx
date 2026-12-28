@@ -7,6 +7,7 @@ import { Search, UserCircle, GraduationCap, X, SlidersHorizontal } from "lucide-
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { publicInstructorName } from "@/lib/instructor-profile-view";
 
 export interface PublicInstructor {
   id: string;
@@ -18,6 +19,7 @@ export interface PublicInstructor {
   work_description: string | null;
   salon_name: string | null;
   salon_location?: string | null;
+  name_public?: boolean | null;
   created_at: string;
 }
 
@@ -52,7 +54,7 @@ export function InstructorsList({ instructors }: InstructorsListProps) {
       if (!matchesIndustry) return false;
       if (!q) return true;
       const haystack = [
-        i.full_name,
+        publicInstructorName(i.full_name, i.name_public),
         i.salon_name,
         i.salon_location,
         i.strengths,
@@ -68,7 +70,9 @@ export function InstructorsList({ instructors }: InstructorsListProps) {
 
     result.sort((a, b) => {
       if (sort === "name") {
-        return (a.full_name || "").localeCompare(b.full_name || "", "ja");
+        const nameA = publicInstructorName(a.full_name, a.name_public) || "\uffff";
+        const nameB = publicInstructorName(b.full_name, b.name_public) || "\uffff";
+        return nameA.localeCompare(nameB, "ja");
       }
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
@@ -150,7 +154,10 @@ export function InstructorsList({ instructors }: InstructorsListProps) {
         <>
           <p className="mb-3 text-sm text-gray-500">{filtered.length}名の講師</p>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((inst) => (
+            {filtered.map((inst) => {
+              const displayName = publicInstructorName(inst.full_name, inst.name_public);
+              const location = inst.salon_location || inst.salon_name;
+              return (
               <Link key={inst.id} href={`/instructors/${inst.id}`}>
                 <Card className="h-full transition-shadow hover:shadow-md">
                   <CardContent className="pt-6">
@@ -159,7 +166,7 @@ export function InstructorsList({ instructors }: InstructorsListProps) {
                         {inst.avatar_url ? (
                           <Image
                             src={inst.avatar_url}
-                            alt={inst.full_name || "講師"}
+                            alt={displayName || "講師"}
                             fill
                             sizes="64px"
                             className="object-cover"
@@ -171,12 +178,14 @@ export function InstructorsList({ instructors }: InstructorsListProps) {
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-gray-900 truncate">
-                          {inst.full_name || "名前未設定"}
-                        </p>
-                        {(inst.salon_location || inst.salon_name) && (
-                          <p className="text-xs text-gray-400 truncate">
-                            {inst.salon_location || inst.salon_name}
+                        {displayName ? (
+                          <p className="font-semibold text-gray-900 truncate">
+                            {displayName}
+                          </p>
+                        ) : null}
+                        {location && (
+                          <p className={`truncate ${displayName ? "text-xs text-gray-400" : "font-semibold text-gray-900"}`}>
+                            {location}
                           </p>
                         )}
                         {(inst.industries || []).length > 0 && (
@@ -201,7 +210,8 @@ export function InstructorsList({ instructors }: InstructorsListProps) {
                   </CardContent>
                 </Card>
               </Link>
-            ))}
+              );
+            })}
           </div>
         </>
       )}

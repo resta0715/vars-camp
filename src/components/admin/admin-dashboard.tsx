@@ -9,9 +9,17 @@ import {
   TrendingUp,
   UserPlus,
 } from "lucide-react";
+import { AdminZoomJoin } from "@/components/admin/admin-zoom-join";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RoleSwitcher } from "@/components/admin/role-switcher";
+import { isInternalAccountEmail } from "@/lib/admin-access";
+import {
+  isListedViewerProfile,
+  staffIdentityKeys,
+  type AdminMemberProfile,
+  type AdminMemberStaffProfile,
+} from "@/lib/admin-members";
 import { createClient } from "@/lib/supabase/client";
 
 interface MemberRow {
@@ -19,12 +27,18 @@ interface MemberRow {
   full_name: string | null;
   email: string | null;
   role: string;
+  line_user_id?: string | null;
+  line_display_name?: string | null;
 }
 
 interface SeminarRow {
   id: string;
   title: string;
+  seminar_type: string;
   is_approved: boolean;
+  zoom_url: string | null;
+  zoom_meeting_id: string | null;
+  zoom_passcode: string | null;
   instructor: { full_name: string } | null;
   category: { name: string } | null;
 }
@@ -47,8 +61,9 @@ export function AdminDashboard() {
     const supabase = createClient();
     (async () => {
       const {
-        data: { user },
-      } = await supabase.auth.getUser();
+        data: { session },
+      } = await supabase.auth.getSession();
+      const user = session?.user ?? null;
       if (!user) return;
 
       const { data: prof } = await supabase
@@ -59,17 +74,23 @@ export function AdminDashboard() {
       if (prof) setProfile(prof);
 
       const [
-        { count: totalMembers },
-        { count: subscribers },
+        { data: viewerProfiles },
+        { data: staffProfiles },
         { count: instructors },
         { count: totalSeminars },
         { count: pendingSeminars },
         { count: totalBookings },
-        { data: members },
         { data: seminars },
       ] = await Promise.all([
-        supabase.from("profiles").select("*", { count: "exact", head: true }),
-        supabase.from("profiles").select("*", { count: "exact", head: true }).eq("role", "subscriber"),
+        supabase
+          .from("profiles")
+          .select("id, full_name, email, role, line_user_id, line_display_name")
+          .in("role", ["subscriber", "free"])
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("profiles")
+          .select("id, full_name, email, role, line_user_id, line_display_name")
+          .in("role", ["instructor", "admin"]),
         supabase.from("profiles").select("*", { count: "exact", head: true }).eq("role", "instructor"),
         supabase.from("seminars").select("*", { count: "exact", head: true }),
         supabase
@@ -79,14 +100,10 @@ export function AdminDashboard() {
           .eq("is_approved", false),
         supabase.from("bookings").select("*", { count: "exact", head: true }).eq("status", "confirmed"),
         supabase
-          .from("profiles")
-          .select("id, full_name, email, role")
-          .order("created_at", { ascending: false })
-          .limit(5),
-        supabase
           .from("seminars")
           .select(`
-            id, title, is_approved,
+            id, title, seminar_type, is_approved,
+            zoom_url, zoom_meeting_id, zoom_passcode,
             instructor:profiles!seminars_instructor_id_fkey(full_name),
             category:categories!seminars_category_id_fkey(name)
           `)
@@ -96,15 +113,34 @@ export function AdminDashboard() {
           .limit(5),
       ]);
 
+      const staffRows = (staffProfiles || []) as AdminMemberStaffProfile[];
+      const identity = staffIdentityKeys(staffRows, []);
+      const viewers = ((viewerProfiles as MemberRow[]) || []).filter((row) => {
+        if (isInternalAccountEmail(row.email)) return false;
+        const profile: AdminMemberProfile = {
+          id: row.id,
+          full_name: row.full_name,
+          email: row.email,
+          salon_name: null,
+          phone: null,
+          role: row.role,
+          line_user_id: row.line_user_id || null,
+          line_display_name: row.line_display_name || null,
+          auth_provider: null,
+          created_at: null,
+        };
+        return isListedViewerProfile(profile, staffRows, identity);
+      });
+
       setStats({
-        totalMembers: totalMembers || 0,
-        subscribers: subscribers || 0,
+        totalMembers: viewers.length,
+        subscribers: viewers.filter((row) => row.role === "subscriber").length,
         instructors: instructors || 0,
         totalSeminars: totalSeminars || 0,
         pendingSeminars: pendingSeminars || 0,
         totalBookings: totalBookings || 0,
       });
-      setRecentMembers((members as MemberRow[]) || []);
+      setRecentMembers(viewers.slice(0, 5));
       setUpcomingSeminars((seminars as unknown as SeminarRow[]) || []);
       setLoading(false);
     })();
@@ -224,11 +260,19 @@ export function AdminDashboard() {
                     key={s.id}
                     className="flex items-center justify-between rounded-lg border border-gray-100 p-3"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-sm font-medium text-gray-900">{s.title}</p>
                       <p className="text-xs text-gray-500">
                         {s.instructor?.full_name} ・ {s.category?.name}
                       </p>
+                      <div className="mt-2">
+                        <AdminZoomJoin
+                          zoomUrl={s.zoom_url}
+                          zoomMeetingId={s.zoom_meeting_id}
+                          zoomPasscode={s.zoom_passcode}
+                          seminarType={s.seminar_type}
+                        />
+                      </div>
                     </div>
                     {!s.is_approved && (
                       <span className="rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-700">

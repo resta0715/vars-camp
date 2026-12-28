@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "美容師会員アカウントからは講師申込できません。ログアウトして、アンケートを未ログインで送信してください。",
+          "視聴者アカウントからは講師申込できません。ログアウトして、アンケートを未ログインで送信してください。",
       },
       { status: 400 }
     );

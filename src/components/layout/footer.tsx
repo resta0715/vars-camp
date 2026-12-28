@@ -45,6 +45,11 @@ export function Footer() {
                   講師募集
                 </Link>
               </li>
+              <li>
+                <Link href="/reserve/jan" className="text-sm text-gray-500 hover:text-brand-600">
+                  1月の講師日程
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -58,12 +63,17 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/terms" className="text-sm text-gray-500 hover:text-brand-600">
-                  利用規約
+                  利用規約・視聴ガイド
                 </Link>
               </li>
               <li>
                 <Link href="/privacy" className="text-sm text-gray-500 hover:text-brand-600">
                   プライバシーポリシー
+                </Link>
+              </li>
+              <li>
+                <Link href="/terms/instructor" className="text-sm text-gray-500 hover:text-brand-600">
+                  講師向け規約
                 </Link>
               </li>
             </ul>

@@ -1,16 +1,18 @@
 import Link from "next/link";
-import { format } from "date-fns";
-import { ja } from "date-fns/locale";
 import { Calendar, Clock, Video, MapPin, Play, Users, Search } from "lucide-react";
-import { createPublicClient } from "@/lib/supabase/public";
-import { Header } from "@/components/layout/header";
-import { Footer } from "@/components/layout/footer";
+import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { CategoryBadges } from "@/components/seminars/category-badges";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 import { pageTitle } from "@/lib/brand";
+import { formatJst, isUpcomingOrLiveSeminar, isVisibleToViewers } from "@/lib/academy-schedule";
+import { viewerSeminarPrice } from "@/lib/pricing";
+import { publicInstructorName } from "@/lib/instructor-profile-view";
+import { loadPersonMajorSlugs } from "@/lib/person-category-prefs";
+import { seminarVisibleForMajors } from "@/lib/seminar-taxonomy";
 
 export const metadata = {
   title: pageTitle("研修一覧"),
@@ -23,31 +25,29 @@ const typeLabels: Record<string, { label: string; variant: "realtime" | "ondeman
 };
 
 export default async function SeminarsPage() {
-  const supabase = createPublicClient();
+  const supabase = await createClient();
+  const personMajors = await loadPersonMajorSlugs();
 
-  const [{ data: seminars }, { data: categories }] = await Promise.all([
-    supabase
-      .from("seminars")
-      .select(`
+  const { data: seminars } = await supabase
+    .from("seminars")
+    .select(`
         *,
-        instructor:profiles!seminars_instructor_id_fkey(full_name, avatar_url),
+        instructor:profiles!seminars_instructor_id_fkey(full_name, avatar_url, name_public),
         category:categories!seminars_category_id_fkey(name, color)
       `)
-      .eq("is_published", true)
-      .order("scheduled_at", { ascending: true }),
-    supabase.from("categories").select("*").order("sort_order"),
-  ]);
+    .eq("is_published", true)
+    .order("scheduled_at", { ascending: true });
 
-  const upcomingSeminars = (seminars || []).filter(
-    (s) => s.seminar_type !== "ondemand" && s.scheduled_at && new Date(s.scheduled_at) > new Date()
+  const visible = (seminars || []).filter(
+    (s) => isVisibleToViewers(s) && seminarVisibleForMajors(s, personMajors)
   );
-  const ondemandSeminars = (seminars || []).filter(
+  const upcomingSeminars = visible.filter((s) => isUpcomingOrLiveSeminar(s));
+  const ondemandSeminars = visible.filter(
     (s) => s.seminar_type === "ondemand"
   );
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <Header />
+    <div className="flex flex-1 flex-col">
 
       <main className="flex-1">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -55,6 +55,9 @@ export default async function SeminarsPage() {
             <h1 className="text-3xl font-bold text-gray-900">研修一覧</h1>
             <p className="mt-2 text-gray-500">
               あなたのサロンの成長に必要な研修を見つけましょう。
+              {personMajors.length > 0
+                ? " プロフィールで選んだ大カテゴリの講習を表示しています。"
+                : ""}
             </p>
           </div>
 
@@ -76,28 +79,27 @@ export default async function SeminarsPage() {
                   const typeInfo = typeLabels[s.seminar_type];
                   const instructor = s.instructor as any;
                   const category = s.category as any;
+                  const instructorName = publicInstructorName(
+                    instructor?.full_name,
+                    instructor?.name_public
+                  );
                   return (
                     <Link key={s.id} href={`/seminars/${s.id}`}>
                       <Card className="h-full hover:shadow-md transition-shadow">
                         <CardContent className="p-5">
                           <div className="flex items-center justify-between mb-3">
                             <Badge variant={typeInfo?.variant}>{typeInfo?.label}</Badge>
-                            {s.price === 0 ? (
+                            {viewerSeminarPrice(s.price) === 0 ? (
                               <Badge variant="secondary">無料</Badge>
                             ) : (
                               <span className="text-sm font-semibold text-gray-700">
-                                ¥{s.price.toLocaleString()}
+                                ¥{viewerSeminarPrice(s.price).toLocaleString()}
                               </span>
                             )}
                           </div>
-                          {category && (
-                            <span
-                              className="inline-block rounded px-2 py-0.5 text-[10px] font-medium text-white mb-2"
-                              style={{ backgroundColor: category.color }}
-                            >
-                              {category.name}
-                            </span>
-                          )}
+                          <div className="mb-2">
+                            <CategoryBadges seminar={s} fallbackName={category?.name} fallbackColor={category?.color} />
+                          </div>
                           <h3 className="font-semibold text-gray-900 line-clamp-2">
                             {s.title}
                           </h3>
@@ -105,7 +107,7 @@ export default async function SeminarsPage() {
                             {s.scheduled_at && (
                               <div className="flex items-center gap-1.5 text-xs text-gray-500">
                                 <Calendar className="h-3 w-3" />
-                                {format(new Date(s.scheduled_at), "M/d（E）HH:mm", { locale: ja })}
+                                {formatJst(s.scheduled_at, "M/d（E）HH:mm")}
                               </div>
                             )}
                             <div className="flex items-center gap-1.5 text-xs text-gray-500">
@@ -119,10 +121,10 @@ export default async function SeminarsPage() {
                               </div>
                             )}
                           </div>
-                          {instructor?.full_name && (
+                          {instructorName && (
                             <div className="mt-3 flex items-center gap-1.5 text-xs text-gray-500 border-t border-gray-100 pt-3">
                               <Users className="h-3 w-3" />
-                              {instructor.full_name}
+                              {instructorName}
                             </div>
                           )}
                         </CardContent>
@@ -151,32 +153,34 @@ export default async function SeminarsPage() {
                 {ondemandSeminars.map((s) => {
                   const category = s.category as any;
                   const instructor = s.instructor as any;
+                  const instructorName = publicInstructorName(
+                    instructor?.full_name,
+                    instructor?.name_public
+                  );
                   return (
                     <Link key={s.id} href={`/seminars/${s.id}`}>
                       <Card className="h-full hover:shadow-md transition-shadow">
                         <CardContent className="p-5">
                           <div className="flex items-center justify-between mb-3">
                             <Badge variant="ondemand">オンデマンド</Badge>
-                            {s.price === 0 ? (
+                            {viewerSeminarPrice(s.price) === 0 ? (
                               <Badge variant="secondary">無料</Badge>
                             ) : (
                               <span className="text-sm font-semibold text-gray-700">
-                                ¥{s.price.toLocaleString()}
+                                ¥{viewerSeminarPrice(s.price).toLocaleString()}
                               </span>
                             )}
                           </div>
                           <h3 className="font-semibold text-gray-900 line-clamp-2">
                             {s.title}
                           </h3>
-                          {category && (
-                            <span className="mt-2 inline-block text-xs text-gray-500">
-                              {category.name}
-                            </span>
-                          )}
-                          {instructor?.full_name && (
+                          <div className="mt-2">
+                            <CategoryBadges seminar={s} fallbackName={category?.name} fallbackColor={category?.color} />
+                          </div>
+                          {instructorName && (
                             <div className="mt-3 flex items-center gap-1.5 text-xs text-gray-500 border-t border-gray-100 pt-3">
                               <Users className="h-3 w-3" />
-                              {instructor.full_name}
+                              {instructorName}
                             </div>
                           )}
                         </CardContent>
@@ -190,7 +194,6 @@ export default async function SeminarsPage() {
         </div>
       </main>
 
-      <Footer />
     </div>
   );
 }

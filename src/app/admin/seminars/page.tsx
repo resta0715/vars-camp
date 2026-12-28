@@ -5,6 +5,8 @@ import { format } from "date-fns";
 import { ja } from "date-fns/locale";
 import Link from "next/link";
 import { CheckCircle, XCircle, Eye, Search, Calendar, Plus } from "lucide-react";
+import { AdminZoomJoin } from "@/components/admin/admin-zoom-join";
+import { YoutubeArchivePanel } from "@/components/admin/youtube-archive-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -20,6 +22,9 @@ interface SeminarRow {
   price: number;
   is_published: boolean;
   is_approved: boolean;
+  zoom_url: string | null;
+  zoom_meeting_id: string | null;
+  zoom_passcode: string | null;
   instructor: { full_name: string } | null;
   category: { name: string; color: string } | null;
   bookings: { count: number }[];
@@ -46,6 +51,7 @@ export default function AdminSeminarsPage() {
       .from("seminars")
       .select(`
         id, title, seminar_type, scheduled_at, duration_minutes, price, is_published, is_approved,
+        zoom_url, zoom_meeting_id, zoom_passcode,
         instructor:profiles!seminars_instructor_id_fkey(full_name),
         category:categories!seminars_category_id_fkey(name, color),
         bookings(count)
@@ -90,6 +96,8 @@ export default function AdminSeminarsPage() {
         </div>
       </div>
 
+      <YoutubeArchivePanel />
+
       <div className="mb-6">
         <div className="relative max-w-sm">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -117,6 +125,7 @@ export default function AdminSeminarsPage() {
                     <th className="px-4 py-3 text-left font-medium text-gray-500">講師</th>
                     <th className="px-4 py-3 text-left font-medium text-gray-500">タイプ</th>
                     <th className="px-4 py-3 text-left font-medium text-gray-500">日時</th>
+                    <th className="px-4 py-3 text-left font-medium text-gray-500">参加URL</th>
                     <th className="px-4 py-3 text-left font-medium text-gray-500">予約</th>
                     <th className="px-4 py-3 text-left font-medium text-gray-500">状態</th>
                     <th className="px-4 py-3 text-left font-medium text-gray-500">操作</th>
@@ -149,6 +158,14 @@ export default function AdminSeminarsPage() {
                           {s.scheduled_at
                             ? format(new Date(s.scheduled_at), "M/d（E）HH:mm", { locale: ja })
                             : "-"}
+                        </td>
+                        <td className="px-4 py-3">
+                          <AdminZoomJoin
+                            zoomUrl={s.zoom_url}
+                            zoomMeetingId={s.zoom_meeting_id}
+                            zoomPasscode={s.zoom_passcode}
+                            seminarType={s.seminar_type}
+                          />
                         </td>
                         <td className="px-4 py-3 text-gray-500">
                           {s.bookings?.[0]?.count || 0}名

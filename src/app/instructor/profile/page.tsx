@@ -20,6 +20,14 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { createClient } from "@/lib/supabase/client";
+import { LineConnectButton } from "@/components/line/line-connect-button";
+import { INSTRUCTOR_LINE_CONNECT_PATH } from "@/lib/line-connect";
+import { CategoryPicker } from "@/components/seminars/category-picker";
+import {
+  normalizeCategorySelection,
+  validateCategorySelection,
+  type CategorySelection,
+} from "@/lib/seminar-taxonomy";
 
 export default function InstructorProfilePage() {
   const router = useRouter();
@@ -39,9 +47,16 @@ export default function InstructorProfilePage() {
     training_topics: "",
     work_description: "",
     is_public: false,
+    name_public: true,
   });
+  const [hasLine, setHasLine] = useState(false);
   const [industries, setIndustries] = useState<string[]>([]);
   const [industryInput, setIndustryInput] = useState("");
+  const [categories, setCategories] = useState<CategorySelection>({
+    majorSlugs: [],
+    minorSlugs: [],
+    otherText: "",
+  });
 
   useEffect(() => {
     (async () => {
@@ -58,11 +73,12 @@ export default function InstructorProfilePage() {
         .single();
 
       if (!profile || !["instructor", "admin"].includes(profile.role)) {
-        router.replace("/dashboard");
+        router.replace("/api/auth/adopt-instructor?redirect=/instructor/profile");
         return;
       }
 
       setUserId(user.id);
+      setHasLine(Boolean(profile.line_user_id));
       setForm({
         full_name: profile.full_name || "",
         avatar_url: profile.avatar_url || "",
@@ -70,8 +86,14 @@ export default function InstructorProfilePage() {
         training_topics: profile.training_topics || "",
         work_description: profile.work_description || "",
         is_public: profile.is_public ?? false,
+        name_public: profile.name_public !== false,
       });
       setIndustries(profile.industries || []);
+      setCategories({
+        majorSlugs: profile.major_slugs || [],
+        minorSlugs: profile.minor_slugs || [],
+        otherText: profile.category_other_text || "",
+      });
       setLoading(false);
     })();
   }, [router]);
@@ -125,6 +147,12 @@ export default function InstructorProfilePage() {
       setError("名前を入力してください");
       return;
     }
+    const normalized = normalizeCategorySelection(categories);
+    const categoryError = validateCategorySelection(normalized);
+    if (categoryError) {
+      setError(categoryError);
+      return;
+    }
     setError(null);
     setSaved(false);
     setSaving(true);
@@ -135,10 +163,14 @@ export default function InstructorProfilePage() {
         full_name: form.full_name.trim(),
         avatar_url: form.avatar_url || null,
         industries,
+        major_slugs: normalized.majorSlugs,
+        minor_slugs: normalized.minorSlugs,
+        category_other_text: normalized.otherText || null,
         strengths: form.strengths || null,
         training_topics: form.training_topics || null,
         work_description: form.work_description || null,
         is_public: form.is_public,
+        name_public: form.name_public,
       })
       .eq("id", userId);
     setSaving(false);
@@ -152,7 +184,7 @@ export default function InstructorProfilePage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50 text-gray-400">
+      <div className="flex flex-1 items-center justify-center bg-gray-50 text-gray-400">
         <Loader2 className="mr-2 h-5 w-5 animate-spin" />
         読み込み中...
       </div>
@@ -160,7 +192,7 @@ export default function InstructorProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="flex-1 bg-gray-50">
       <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
         <Link
           href="/instructor"
@@ -188,6 +220,20 @@ export default function InstructorProfilePage() {
         </div>
 
         <div className="space-y-6">
+          {!hasLine && (
+            <Card className="border-[#06C755]/30">
+              <CardHeader>
+                <CardTitle className="text-base">公式LINEとつなぐ</CardTitle>
+                <CardDescription>
+                  未接続のときだけ表示します。公式LINEの講師メニューに切り替えるため、いまのアカウントへ一度結びます。
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <LineConnectButton redirect={INSTRUCTOR_LINE_CONNECT_PATH} />
+              </CardContent>
+            </Card>
+          )}
+
           {/* 写真 + 名前 */}
           <Card>
             <CardHeader>
@@ -255,6 +301,45 @@ export default function InstructorProfilePage() {
                   placeholder="例: 山田 太郎"
                 />
               </div>
+
+              <div className="rounded-lg border border-gray-100 bg-gray-50 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium text-gray-900">一覧で名前を出す</p>
+                    <p className="mt-0.5 text-xs text-gray-500">
+                      オフにすると、公開の講師一覧とプロフィールから氏名だけ消えます。写真と本文はそのままです。
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => update("name_public", !form.name_public)}
+                    className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+                      form.name_public
+                        ? "border-green-300 bg-green-50 text-green-700"
+                        : "border-gray-300 bg-white text-gray-500"
+                    }`}
+                  >
+                    {form.name_public ? (
+                      <Eye className="h-4 w-4" />
+                    ) : (
+                      <EyeOff className="h-4 w-4" />
+                    )}
+                    {form.name_public ? "名前を表示" : "名前を隠す"}
+                  </button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">見たい講習のカテゴリ</CardTitle>
+              <CardDescription>
+                大カテゴリを選ぶと、スケジュールと一覧はその大カテゴリの講習だけになります。小カテゴリまで選んでください。複数選べます。
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <CategoryPicker value={categories} onChange={setCategories} />
             </CardContent>
           </Card>
 
@@ -346,7 +431,11 @@ export default function InstructorProfilePage() {
 
           <div className="flex items-center justify-end gap-3 pb-10">
             <span className="text-xs text-gray-400">
-              {form.is_public ? "現在この内容は公開されます" : "現在この内容は非公開です"}
+              {form.is_public
+                ? form.name_public
+                  ? "現在この内容は公開されます"
+                  : "公開中（一覧では名前を出しません）"
+                : "現在この内容は非公開です"}
             </span>
             <Button onClick={handleSave} disabled={saving || uploading}>
               <Save className="mr-1.5 h-4 w-4" />

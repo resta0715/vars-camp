@@ -1,3 +1,12 @@
+import {
+  DEFAULT_SLOT_END,
+  DEFAULT_SLOT_START,
+  OPEN_WEEKDAYS,
+  jstWeekday,
+  toJstHour,
+  toJstMinute,
+  toJstYmd,
+} from "@/lib/academy-schedule";
 import type { InstructorAvailability } from "@/types/database";
 
 const WEEKDAY_LABELS = ["日", "月", "火", "水", "木", "金", "土"];
@@ -115,25 +124,42 @@ export function findScheduleConflict(
   return null;
 }
 
-// 指定日時(ローカル)が、講師の公開枠のいずれかに完全に収まるか判定。
-// スロットが1件も無い場合は「制限なし」とみなし true を返す。
+/** 未設定時のアカデミー初期枠（水〜土 18:00〜21:00） */
+export function defaultAcademyAvailability(): InstructorAvailability[] {
+  return OPEN_WEEKDAYS.map((dayOfWeek) => ({
+    id: `academy-default-${dayOfWeek}`,
+    instructor_id: "",
+    day_of_week: dayOfWeek,
+    start_time: DEFAULT_SLOT_START,
+    end_time: DEFAULT_SLOT_END,
+    is_recurring: true,
+    specific_date: null,
+    created_at: "",
+  }));
+}
+
+function resolvedAvailability(slots: InstructorAvailability[] | null | undefined) {
+  return slots && slots.length > 0 ? slots : defaultAcademyAvailability();
+}
+
+// 指定日時が、講師の公開枠のいずれかに完全に収まるか判定（JST）。
+// スロットが1件も無い場合は水〜土 18:00〜21:00 を初期値とする。
 export function isWithinAvailability(
-  // datetime-local の値（例 "2026-07-01T14:00"）またはISO文字列
+  // datetime-local の値（例 "2026-07-01T18:00"）またはISO文字列
   scheduledLocal: string,
   durationMinutes: number,
   slots: InstructorAvailability[]
 ): boolean {
-  if (!slots || slots.length === 0) return true;
-
+  const resolved = resolvedAvailability(slots);
   const date = new Date(scheduledLocal);
   if (Number.isNaN(date.getTime())) return false;
 
-  const startMin = date.getHours() * 60 + date.getMinutes();
+  const startMin = toJstHour(date) * 60 + toJstMinute(date);
   const endMin = startMin + durationMinutes;
-  const dow = date.getDay(); // 0=日 .. 6=土
-  const ymd = toLocalYmd(date);
+  const ymd = toJstYmd(date);
+  const dow = jstWeekday(ymd);
 
-  return slots.some((slot) => {
+  return resolved.some((slot) => {
     const slotStart = timeToMinutes(slot.start_time);
     const slotEnd = timeToMinutes(slot.end_time);
     const fits = startMin >= slotStart && endMin <= slotEnd;
@@ -153,9 +179,9 @@ export function toLocalYmd(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-// 講師の公開枠を人間向けの文字列に整形
+// 講師の公開枠を人間向けの文字列に整形。未設定ならアカデミー初期値を返す。
 export function describeAvailability(slots: InstructorAvailability[]): string[] {
-  return slots.map((s) => {
+  return resolvedAvailability(slots).map((s) => {
     const time = `${s.start_time.slice(0, 5)}〜${s.end_time.slice(0, 5)}`;
     if (s.is_recurring) {
       return `毎週${weekdayLabel(s.day_of_week ?? 0)}曜 ${time}`;

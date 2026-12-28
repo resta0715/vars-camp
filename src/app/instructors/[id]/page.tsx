@@ -3,12 +3,15 @@ import Link from "next/link";
 import Image from "next/image";
 import { format } from "date-fns";
 import { ja } from "date-fns/locale";
-import { ArrowLeft, UserCircle, Briefcase, Sparkles, GraduationCap, Calendar } from "lucide-react";
+import { ArrowLeft, UserCircle, Briefcase, Sparkles, GraduationCap, Calendar, ExternalLink } from "lucide-react";
 import { createPublicClient } from "@/lib/supabase/public";
-import { Header } from "@/components/layout/header";
-import { Footer } from "@/components/layout/footer";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import {
+  mergePublicInstructor,
+  publicInstructorName,
+} from "@/lib/instructor-profile-view";
+import { isVisibleToViewers } from "@/lib/academy-schedule";
 
 export const revalidate = 60;
 
@@ -20,14 +23,22 @@ export default async function InstructorDetailPage({
   const { id } = await params;
   const supabase = createPublicClient();
 
-  const { data: instructor } = await supabase
+  const { data: raw } = await supabase
     .from("profiles")
-    .select("id, full_name, avatar_url, industries, strengths, training_topics, work_description, salon_name, salon_location, is_public")
+    .select("id, full_name, avatar_url, line_picture_url, industries, industry_links, website_urls, strengths, training_topics, work_description, salon_name, salon_location, bio, is_public, name_public")
     .eq("id", id)
     .eq("is_public", true)
     .single();
 
-  if (!instructor) notFound();
+  if (!raw) notFound();
+
+  const instructor = mergePublicInstructor(raw);
+  const displayName = publicInstructorName(
+    instructor.full_name,
+    instructor.name_public
+  );
+  const heading =
+    displayName || instructor.salon_location || instructor.salon_name;
 
   const { data: seminars } = await supabase
     .from("seminars")
@@ -38,9 +49,10 @@ export default async function InstructorDetailPage({
     .order("scheduled_at", { ascending: false })
     .limit(10);
 
+  const visibleSeminars = (seminars || []).filter((s) => isVisibleToViewers(s));
+
   return (
-    <div className="flex min-h-screen flex-col">
-      <Header />
+    <div className="flex flex-1 flex-col">
 
       <main className="flex-1 bg-gray-50">
         <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
@@ -60,7 +72,7 @@ export default async function InstructorDetailPage({
                   {instructor.avatar_url ? (
                     <Image
                       src={instructor.avatar_url}
-                      alt={instructor.full_name || "講師"}
+                      alt={displayName || "講師"}
                       fill
                       sizes="112px"
                       className="object-cover"
@@ -72,10 +84,12 @@ export default async function InstructorDetailPage({
                   )}
                 </div>
                 <div className="text-center sm:text-left">
-                  <h1 className="text-2xl font-bold text-gray-900">
-                    {instructor.full_name || "名前未設定"}
-                  </h1>
-                  {(instructor.salon_location || instructor.salon_name) && (
+                  {heading && (
+                    <h1 className="text-2xl font-bold text-gray-900">
+                      {heading}
+                    </h1>
+                  )}
+                  {displayName && (instructor.salon_location || instructor.salon_name) && (
                     <p className="mt-1 text-sm text-gray-500">
                       {instructor.salon_location || instructor.salon_name}
                     </p>
@@ -103,14 +117,46 @@ export default async function InstructorDetailPage({
             {instructor.work_description && (
               <Section icon={Briefcase} title="仕事内容" body={instructor.work_description} />
             )}
+            {instructor.bio && !instructor.strengths && !instructor.work_description && (
+              <Section icon={UserCircle} title="自己紹介" body={instructor.bio} />
+            )}
+            {instructor.industry_links.some((link) => link.url) && (
+              <Card>
+                <CardContent className="pt-6">
+                  <h2 className="text-base font-semibold text-gray-900">リンク</h2>
+                  <ul className="mt-3 space-y-1.5">
+                    {instructor.industry_links
+                      .filter((link) => link.url)
+                      .map((link, index) => (
+                        <li key={`${link.name}-${index}`} className="text-sm text-gray-700">
+                          <span className="font-medium">{link.name}</span>
+                          <a
+                            href={
+                              link.url.startsWith("@")
+                                ? `https://instagram.com/${link.url.slice(1)}`
+                                : link.url
+                            }
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ml-2 inline-flex items-center gap-0.5 text-brand-600 hover:underline"
+                          >
+                            {link.url}
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </li>
+                      ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            )}
           </div>
 
           {/* 担当研修 */}
-          {seminars && seminars.length > 0 && (
+          {visibleSeminars && visibleSeminars.length > 0 && (
             <div className="mt-8">
               <h2 className="mb-3 text-lg font-semibold text-gray-900">担当している研修</h2>
               <div className="space-y-3">
-                {seminars.map((s: any) => (
+                {visibleSeminars.map((s: any) => (
                   <Link key={s.id} href={`/seminars/${s.id}`}>
                     <Card className="transition-shadow hover:shadow-md">
                       <CardContent className="flex items-center gap-3 py-4">
@@ -138,7 +184,6 @@ export default async function InstructorDetailPage({
         </div>
       </main>
 
-      <Footer />
     </div>
   );
 }

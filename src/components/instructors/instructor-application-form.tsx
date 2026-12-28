@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
 import { IndustryLinksInput } from "@/components/instructors/industry-links-input";
+import { TermsConsent } from "@/components/legal/terms-consent";
 import {
   ARCHIVE_PERMISSIONS,
   CONTACT_PREFERENCES,
@@ -31,7 +32,7 @@ const InstructorPhotoUpload = nextDynamic(
 );
 
 const fieldClass =
-  "flex h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-500";
+  "flex h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-50";
 const labelClass = "mb-1.5 block text-sm font-medium text-gray-700";
 
 function FieldLabel({ children, required }: { children: React.ReactNode; required?: boolean }) {
@@ -48,17 +49,20 @@ function SelectField({
   onChange,
   options,
   placeholder,
+  disabled,
 }: {
   value: string;
   onChange: (value: string) => void;
   options: readonly { value: string; label: string }[];
   placeholder: string;
+  disabled?: boolean;
 }) {
   return (
     <select
-      className={fieldClass}
+      className={`${fieldClass} disabled:cursor-not-allowed disabled:opacity-50`}
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      disabled={disabled}
     >
       <option value="">{placeholder}</option>
       {options.map((opt) => (
@@ -70,7 +74,7 @@ function SelectField({
   );
 }
 
-export function InstructorApplicationForm() {
+export function InstructorApplicationForm({ lineToken }: { lineToken: string }) {
   const uploadSessionId = useMemo(() => crypto.randomUUID(), []);
   const [form, setForm] = useState<InstructorApplicationFormData>(EMPTY_APPLICATION_FORM);
   const [contactEmail, setContactEmail] = useState("");
@@ -81,6 +85,7 @@ export function InstructorApplicationForm() {
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [agreed, setAgreed] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -139,7 +144,7 @@ export function InstructorApplicationForm() {
     setError(null);
 
     if (loggedIn) {
-      setError("美容師会員アカウントでログイン中です。ログアウトしてから送信してください。");
+      setError("視聴者アカウントでログイン中です。ログアウトしてから送信してください。");
       return;
     }
 
@@ -153,13 +158,23 @@ export function InstructorApplicationForm() {
       setError("メールアドレスを入力してください");
       return;
     }
+    if (!agreed) {
+      setError("講師向け規約・利用ガイドに同意してください");
+      return;
+    }
 
     setSubmitting(true);
     try {
       const res = await fetch("/api/instructor/apply/guest", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, industry_links, email: contactEmail.trim() }),
+        body: JSON.stringify({
+          ...form,
+          industry_links,
+          email: contactEmail.trim(),
+          agreed_to_instructor_terms: true,
+          line_token: lineToken,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -181,7 +196,7 @@ export function InstructorApplicationForm() {
       ? `管理者アカウント（${userEmail}）でログイン中です。講師申込は別の手続きのため、ログアウトしてから送信してください。`
       : userRole === "instructor"
         ? `講師アカウント（${userEmail}）でログイン中です。新規申込はログアウトしてから送信してください。`
-        : `美容師会員アカウント（${userEmail}）でログイン中です。講師申込と美容師会員登録は別のため、ログアウトしてから送信してください。`
+        : `視聴者アカウント（${userEmail}）でログイン中です。講師申込と視聴者登録は別のため、ログアウトしてから送信してください。`
     : null;
 
   if (done) {
@@ -191,10 +206,10 @@ export function InstructorApplicationForm() {
           <CheckCircle className="mx-auto h-14 w-14 text-green-600" />
           <h2 className="mt-4 text-xl font-bold text-gray-900">アンケートを送信しました</h2>
           <p className="mt-3 text-sm leading-relaxed text-gray-600">
-            ご協力ありがとうございます。ご記入いただいた連絡方法に沿って、運営からご連絡いたします。
+            ご協力ありがとうございます。運営が承認すると、この公式LINEのメニューが講師用に切り替わり、記入したメールアドレスのアカウントと結びつきます。
           </p>
           <p className="mt-2 text-xs text-gray-500">
-            承認後、講師として公開されます。美容師会員登録とは別の手続きです。
+            内容確認後に運営が承認します。送信により講師向け規約に同意したものとします。別のLINEログインは不要です。
           </p>
           <div className="mt-6">
             <Button asChild>
@@ -232,7 +247,7 @@ export function InstructorApplicationForm() {
       {!loggedIn && (
         <div className="rounded-lg border border-brand-100 bg-brand-50/50 px-4 py-3 text-sm text-gray-700">
           講師申込は<strong className="font-semibold">未ログイン</strong>で送信してください。
-          美容師会員登録（研修受講）とは別の手続きです。
+          視聴者登録（講習の視聴）とは別の手続きです。
         </div>
       )}
 
@@ -253,6 +268,7 @@ export function InstructorApplicationForm() {
             onAvatarUrlChange={(url) => update("avatar_url", url)}
             uploadSessionId={uploadSessionId}
             onError={setError}
+            disabled={Boolean(blockReason)}
           />
           <div className="sm:col-span-2">
             <FieldLabel required>お名前</FieldLabel>
@@ -292,6 +308,7 @@ export function InstructorApplicationForm() {
             onChange={(industry_links) => update("industry_links", industry_links)}
             label={<FieldLabel required>業種・専門分野と Web/SNS</FieldLabel>}
             description="業種（専門分野）と、対応する Web サイトや SNS の URL をセットで登録できます。"
+            disabled={Boolean(blockReason)}
           />
         </CardContent>
       </Card>
@@ -347,6 +364,7 @@ export function InstructorApplicationForm() {
               onChange={(v) => update("interest_level", v)}
               options={INTEREST_LEVELS}
               placeholder="選択してください"
+              disabled={Boolean(blockReason)}
             />
           </div>
           <div>
@@ -356,6 +374,7 @@ export function InstructorApplicationForm() {
               onChange={(v) => update("preferred_time_slot", v)}
               options={TIME_SLOTS}
               placeholder="選択してください"
+              disabled={Boolean(blockReason)}
             />
           </div>
           <div>
@@ -365,6 +384,7 @@ export function InstructorApplicationForm() {
               onChange={(v) => update("qa_preference", v)}
               options={QA_PREFERENCES}
               placeholder="選択してください"
+              disabled={Boolean(blockReason)}
             />
           </div>
           <div>
@@ -374,6 +394,7 @@ export function InstructorApplicationForm() {
               onChange={(v) => update("delivery_preference", v)}
               options={DELIVERY_PREFERENCES}
               placeholder="選択してください"
+              disabled={Boolean(blockReason)}
             />
           </div>
           <div>
@@ -383,6 +404,7 @@ export function InstructorApplicationForm() {
               onChange={(v) => update("archive_permission", v)}
               options={ARCHIVE_PERMISSIONS}
               placeholder="選択してください"
+              disabled={Boolean(blockReason)}
             />
           </div>
           <div>
@@ -392,6 +414,7 @@ export function InstructorApplicationForm() {
               onChange={(v) => update("lecture_frequency", v)}
               options={LECTURE_FREQUENCIES}
               placeholder="選択してください"
+              disabled={Boolean(blockReason)}
             />
           </div>
           <div>
@@ -401,6 +424,7 @@ export function InstructorApplicationForm() {
               onChange={(v) => update("contact_preference", v)}
               options={CONTACT_PREFERENCES}
               placeholder="選択してください"
+              disabled={Boolean(blockReason)}
             />
           </div>
           <div className="sm:col-span-2">
@@ -431,7 +455,7 @@ export function InstructorApplicationForm() {
         <CardHeader>
           <CardTitle>連絡先メール</CardTitle>
           <CardDescription>
-            運営からの連絡先です。美容師会員登録のアカウントとは連動しません。
+            承認後、このメールアドレスのアカウントと、いま開いている公式LINEを結びつけます。
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -445,9 +469,9 @@ export function InstructorApplicationForm() {
             disabled={Boolean(blockReason)}
           />
           <p className="mt-2 text-xs text-gray-500">
-            研修を受講する美容師の方は
+            研修を視聴する方は
             <Link href="/auth/salon?mode=signup" className="mx-1 text-brand-600 underline">
-              美容師会員登録
+              視聴者登録
             </Link>
             をご利用ください（講師申込とは別です）。
           </p>
@@ -455,10 +479,20 @@ export function InstructorApplicationForm() {
       </Card>
 
       <div className="flex flex-col items-center gap-4 pb-8">
+        <div className="w-full max-w-2xl">
+          <TermsConsent
+            checked={agreed}
+            onChange={setAgreed}
+            href="/terms/instructor"
+            label="講師向け規約・利用ガイド"
+            description="予約申請・登壇時の条件、著作権、録画、個人情報、キャンセルの扱いを含みます。"
+            disabled={Boolean(blockReason)}
+          />
+        </div>
         <Button
           type="submit"
           size="lg"
-          disabled={submitting || Boolean(blockReason)}
+          disabled={submitting || Boolean(blockReason) || !agreed}
           className="min-w-[200px]"
         >
           {submitting ? (

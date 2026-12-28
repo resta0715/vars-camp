@@ -14,6 +14,62 @@
   }
 }
 
+/* Zoom Component View のパネルは body 直下の Popper（インライン z-index は 2〜5）。
+   配信モーダルより前面に出す。 */
+.zoom-MuiPopper-root {
+  z-index: 120 !important;
+}
+
+/* 配信中はサイトのヘッダー・フッターを隠し、映像と共有を画面いっぱいにする */
+body.zoom-live-open header,
+body.zoom-live-open footer {
+  display: none !important;
+}
+body.zoom-live-open {
+  overflow: hidden;
+}
+
+/* 画面共有キャンバスが親の高さ0や黒背景に埋もれないようにする */
+.zoom-embed-root,
+.zoom-embed-root > div {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+}
+.zoom-embed-root canvas,
+.zoom-embed-root video {
+  max-width: 100%;
+  max-height: 100%;
+  background: #000;
+}
+
+/* 録画の同意画面。SDK は枠の左外に置くため、画面内の中央に出す */
+.zoom-consent-dialog {
+  position: fixed !important;
+  inset: 64px 0 auto 0 !important;
+  margin: 0 auto !important;
+  transform: none !important;
+  width: min(480px, calc(100vw - 16px)) !important;
+  max-height: calc(100dvh - 80px);
+  overflow: auto;
+  z-index: 200 !important;
+}
+.zoom-consent-dialog div {
+  max-width: 100% !important;
+  box-sizing: border-box;
+}
+
+@media (max-width: 767px) {
+  .zoom-embed-root {
+    overflow: hidden;
+  }
+  .zoom-embed-root canvas,
+  .zoom-embed-root video {
+    max-width: 100% !important;
+    object-fit: contain;
+  }
+}
+
 @layer utilities {
   .text-balance {
     text-wrap: balance;

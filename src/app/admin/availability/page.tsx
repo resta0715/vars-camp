@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import { AvailabilitySlotsPanel } from "@/components/scheduling/availability-slots-panel";
-import { InstructorHoldsPanel } from "@/components/scheduling/instructor-holds-panel";
 import { Card, CardContent } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/types/database";
@@ -31,7 +30,7 @@ export default function AdminAvailabilityPage() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">公開枠管理</h1>
         <p className="mt-1 text-gray-500">
-          講師ごとに研修を入れられる時間帯の解放と、仮予約の確認ができます。
+          講師ごとに、研修を入れられる時間帯を確認・変更できます。
         </p>
       </div>
 
@@ -54,16 +53,10 @@ export default function AdminAvailabilityPage() {
       </Card>
 
       {instructorId && (
-        <>
-          <section className="mb-12">
-            <h2 className="mb-4 text-lg font-semibold text-gray-900">公開枠</h2>
-            <AvailabilitySlotsPanel instructorId={instructorId} />
-          </section>
-          <section>
-            <h2 className="mb-4 text-lg font-semibold text-gray-900">仮予約</h2>
-            <InstructorHoldsPanel instructorId={instructorId} />
-          </section>
-        </>
+        <section>
+          <h2 className="mb-4 text-lg font-semibold text-gray-900">公開枠</h2>
+          <AvailabilitySlotsPanel instructorId={instructorId} />
+        </section>
       )}
     </div>
   );

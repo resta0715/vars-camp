@@ -14,8 +14,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Header } from "@/components/layout/header";
-import { Footer } from "@/components/layout/footer";
 import { Badge } from "@/components/ui/badge";
 import { pageTitle } from "@/lib/brand";
 
@@ -100,7 +98,7 @@ const steps = [
 const faqs = [
   {
     q: "「アンケート」と「入会登録」のどちらから始めればよいですか？",
-    a: "講師申込はサイト内アンケート（未ログイン）からお送りください。美容師会員登録（研修受講）とは別の手続きです。承認後、運営が講師として公開します。",
+    a: "講師申込はサイト内アンケート（未ログイン）からお送りください。視聴者登録（講習の視聴）とは別の手続きです。承認後、運営が講師として公開します。",
   },
   {
     q: "報酬体系はどうなりますか？",
@@ -118,8 +116,7 @@ const faqs = [
 
 export default function ForInstructorsPage() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <Header />
+    <div className="flex flex-1 flex-col">
 
       {/* Hero */}
       <section className="relative overflow-hidden gradient-hero">
@@ -160,11 +157,23 @@ export default function ForInstructorsPage() {
               </Link>
             </div>
             <p className="mx-auto mt-6 max-w-xl text-center text-sm text-brand-100/85">
-              アンケートは未ログインで送信できます。美容師会員登録とは別の手続きです。
+              アンケートは未ログインで送信できます。視聴者登録とは別の手続きです。
               <br className="hidden sm:block" />
               送信後、ご記入の連絡方法で運営からご連絡します。
             </p>
           </div>
+        </div>
+      </section>
+
+      <section className="border-b border-brand-100 bg-brand-50">
+        <div className="mx-auto max-w-3xl px-4 py-8 text-center sm:px-6">
+          <p className="text-lg font-semibold text-gray-900">1月のライブ講習は、先着で本予約できます</p>
+          <p className="mt-2 text-sm leading-relaxed text-gray-600">
+            ログインは不要です。お名前とメールアドレスだけで、空いている日を1枠取れます。1人入った日は、その日が締まります。
+          </p>
+          <Button className="mt-4" asChild>
+            <Link href="/reserve/jan">1月の日程を予約する</Link>
+          </Button>
         </div>
       </section>
 
@@ -317,9 +326,9 @@ export default function ForInstructorsPage() {
             <Link href={SURVEY_HREF}>Vアカデミー 講師様アンケートへ</Link>
           </Button>
           <p className="mx-auto mt-6 max-w-lg text-center text-sm text-brand-100/90">
-            研修を受講する美容師の方は
+            研修を視聴する方は
             <Link href="/auth/salon?mode=signup" className="mx-1 underline underline-offset-4">
-              美容師会員登録
+              視聴者登録
             </Link>
             から。講師として登壇したい方は上のアンケートへ。
           </p>
@@ -334,7 +343,6 @@ export default function ForInstructorsPage() {
         </div>
       </section>
 
-      <Footer />
     </div>
   );
 }

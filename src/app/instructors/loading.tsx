@@ -1,11 +1,8 @@
-import { Header } from "@/components/layout/header";
-import { Footer } from "@/components/layout/footer";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function InstructorsLoading() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <Header />
+    <div className="flex flex-1 flex-col">
       <main className="flex-1 bg-gray-50">
         <div className="gradient-hero">
           <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -22,7 +19,6 @@ export default function InstructorsLoading() {
           </div>
         </div>
       </main>
-      <Footer />
     </div>
   );
 }

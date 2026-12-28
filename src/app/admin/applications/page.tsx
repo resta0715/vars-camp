@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import {
   Search,
   ChevronDown,
@@ -59,6 +60,7 @@ type ApplicationRow = {
   line_intro_ok: boolean | null;
   application_notes: string | null;
   submitted_at: string;
+  profile_id?: string | null;
 };
 
 const statusConfig: Record<
@@ -95,6 +97,7 @@ function toMemberRow(profile: Profile): ApplicationRow {
     line_intro_ok: profile.line_intro_ok,
     application_notes: profile.application_notes,
     submitted_at: profile.applied_at || profile.updated_at,
+    profile_id: profile.id,
   };
 }
 
@@ -123,6 +126,11 @@ function toGuestRow(submission: InstructorApplicationSubmission): ApplicationRow
     line_intro_ok: submission.line_intro_ok,
     application_notes: submission.application_notes,
     submitted_at: submission.created_at,
+    profile_id:
+      "profile_id" in submission
+        ? ((submission as InstructorApplicationSubmission & { profile_id?: string | null })
+            .profile_id ?? null)
+        : null,
   };
 }
 
@@ -217,6 +225,17 @@ function ApplicationDetail({ row }: { row: ApplicationRow }) {
         value={row.line_intro_ok == null ? null : row.line_intro_ok ? "はい" : "いいえ"}
       />
       <DetailItem label="備考・その他" value={row.application_notes} />
+      {row.profile_id && (
+        <div className="sm:col-span-2 lg:col-span-3">
+          <Link
+            href={`/admin/instructors/${row.profile_id}`}
+            className="inline-flex items-center gap-1 text-sm font-medium text-brand-600 hover:underline"
+          >
+            講師管理で開く
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
@@ -249,15 +268,21 @@ export default function ApplicationsPage() {
         toGuestRow(item)
       ),
       ...(data.members || []).map((item: Profile) => toMemberRow(item)),
-    ].sort(
-      (a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime()
-    );
+    ].sort((a, b) => {
+      const pendingDelta = Number(a.status !== "pending") - Number(b.status !== "pending");
+      if (pendingDelta !== 0) return pendingDelta;
+      return new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime();
+    });
 
     setApplications(rows);
     setLoading(false);
   }, []);
 
   useEffect(() => {
+    const status = new URLSearchParams(window.location.search).get("status");
+    if (status === "pending" || status === "approved" || status === "rejected") {
+      setStatusFilter(status);
+    }
     fetchApplications();
   }, [fetchApplications]);
 
@@ -267,8 +292,8 @@ export default function ApplicationsPage() {
       const q = search.trim().toLowerCase();
       const matchSearch =
         !q ||
-        row.full_name.toLowerCase().includes(q) ||
-        row.email.toLowerCase().includes(q) ||
+        row.full_name?.toLowerCase().includes(q) ||
+        row.email?.toLowerCase().includes(q) ||
         row.salon_location?.toLowerCase().includes(q);
       return matchStatus && matchSearch;
     });
@@ -315,7 +340,7 @@ export default function ApplicationsPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">講師申込</h1>
           <p className="mt-1 text-sm text-gray-500">
-            美容師会員登録とは別の、講師登壇希望のアンケートです。承認後に講師一覧へ公開されます。
+            視聴者登録とは別の、講師登壇希望のアンケートです。承認後に講師一覧へ公開されます。
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -370,7 +395,7 @@ export default function ApplicationsPage() {
               <ClipboardList className="mx-auto h-12 w-12 text-gray-300" />
               <p className="mt-4 text-gray-400">該当する申込がありません</p>
               <p className="mt-2 text-xs text-gray-400">
-                講師申込は未ログイン送信のみです（美容師会員登録とは別）
+                講師申込は未ログイン送信のみです（視聴者登録とは別）
               </p>
             </div>
           ) : (
@@ -399,14 +424,14 @@ export default function ApplicationsPage() {
                               unoptimized
                             />
                           ) : (
-                            row.full_name.charAt(0) || "?"
+                            row.full_name?.charAt(0) || "?"
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold text-gray-900">{row.full_name}</span>
                             <Badge variant="outline" className="text-[10px]">
-                              {row.source === "guest" ? "未ログイン" : "ログイン済み"}
+                              {row.source === "guest" ? "アンケート" : "講師"}
                             </Badge>
                             <span
                               className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${status.className}`}
@@ -419,6 +444,11 @@ export default function ApplicationsPage() {
                             {row.salon_location || "拠点未入力"} ·{" "}
                             {new Date(row.submitted_at).toLocaleString("ja-JP")}
                           </p>
+                          {row.strengths && (
+                            <p className="mt-1 line-clamp-1 text-xs text-gray-500">
+                              {row.strengths}
+                            </p>
+                          )}
                         </div>
                         {isExpanded ? (
                           <ChevronUp className="h-4 w-4 flex-shrink-0 text-gray-400" />

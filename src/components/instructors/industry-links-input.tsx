@@ -10,9 +10,10 @@ type Props = {
   onChange: (links: IndustryLink[]) => void;
   label?: React.ReactNode;
   description?: string;
+  disabled?: boolean;
 };
 
-export function IndustryLinksInput({ links, onChange, label, description }: Props) {
+export function IndustryLinksInput({ links, onChange, label, description, disabled }: Props) {
   const updateRow = (index: number, key: keyof IndustryLink, value: string) => {
     onChange(links.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
   };
@@ -52,6 +53,7 @@ export function IndustryLinksInput({ links, onChange, label, description }: Prop
                 value={row.name}
                 onChange={(e) => updateRow(index, "name", e.target.value)}
                 placeholder="例: 不動産仲介"
+                disabled={disabled}
               />
             </div>
             <div>
@@ -60,6 +62,7 @@ export function IndustryLinksInput({ links, onChange, label, description }: Prop
                 value={row.url}
                 onChange={(e) => updateRow(index, "url", e.target.value)}
                 placeholder="例: https://example.com"
+                disabled={disabled}
               />
             </div>
             <Button
@@ -69,6 +72,7 @@ export function IndustryLinksInput({ links, onChange, label, description }: Prop
               onClick={() => removeRow(index)}
               className="justify-self-end text-gray-400 hover:text-red-500"
               aria-label="この行を削除"
+              disabled={disabled}
             >
               <Trash2 className="h-4 w-4" />
             </Button>
@@ -76,7 +80,7 @@ export function IndustryLinksInput({ links, onChange, label, description }: Prop
         ))}
       </div>
 
-      <Button type="button" variant="outline" size="sm" onClick={addRow} className="gap-1.5">
+      <Button type="button" variant="outline" size="sm" onClick={addRow} className="gap-1.5" disabled={disabled}>
         <Plus className="h-4 w-4" />
         業種と URL を追加
       </Button>
