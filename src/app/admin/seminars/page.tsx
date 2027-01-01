@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { format } from "date-fns";
 import { ja } from "date-fns/locale";
 import Link from "next/link";
-import { CheckCircle, XCircle, Eye, Search, Calendar, Plus } from "lucide-react";
+import { CheckCircle, XCircle, Eye, Search, Calendar, Plus, Pencil, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -35,6 +35,10 @@ export default function AdminSeminarsPage() {
   const [seminars, setSeminars] = useState<SeminarRow[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftTitle, setDraftTitle] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchSeminars();
@@ -71,8 +75,53 @@ export default function AdminSeminarsPage() {
     );
   };
 
-  const filtered = seminars.filter((s) =>
-    !search || s.title.toLowerCase().includes(search.toLowerCase())
+  const startEdit = (s: SeminarRow) => {
+    setEditingId(s.id);
+    setDraftTitle(s.title);
+    setEditError(null);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditError(null);
+  };
+
+  const saveTitle = async (id: string) => {
+    const title = draftTitle.trim();
+    if (!title) {
+      setEditError("研修名を入力してください");
+      return;
+    }
+    setSaving(true);
+    setEditError(null);
+    try {
+      const res = await fetch(`/api/admin/seminars/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setEditError(json.error || "保存に失敗しました");
+        return;
+      }
+      setSeminars((prev) =>
+        prev.map((s) => (s.id === id ? { ...s, title: json.seminar?.title ?? title } : s))
+      );
+      setEditingId(null);
+    } catch {
+      setEditError("保存に失敗しました");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const query = search.trim().toLowerCase();
+  const filtered = seminars.filter(
+    (s) =>
+      !query ||
+      s.title.toLowerCase().includes(query) ||
+      (s.instructor?.full_name || "").toLowerCase().includes(query)
   );
 
   return (
@@ -94,7 +143,7 @@ export default function AdminSeminarsPage() {
         <div className="relative max-w-sm">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <Input
-            placeholder="研修名で検索"
+            placeholder="研修名・講師名で検索"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9"
@@ -128,9 +177,54 @@ export default function AdminSeminarsPage() {
                     const inst = s.instructor as any;
                     return (
                       <tr key={s.id} className="border-b border-gray-50 hover:bg-gray-50">
-                        <td className="px-4 py-3">
+                        <td className="min-w-[16rem] px-4 py-3">
                           <div>
-                            <p className="font-medium text-gray-900">{s.title}</p>
+                            {editingId === s.id ? (
+                              <form
+                                className="space-y-2"
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  saveTitle(s.id);
+                                }}
+                              >
+                                <textarea
+                                  value={draftTitle}
+                                  onChange={(e) => setDraftTitle(e.target.value)}
+                                  rows={3}
+                                  autoFocus
+                                  aria-label="研修名"
+                                  className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-base focus:border-gray-500 focus:outline-none"
+                                />
+                                {editError && <p className="text-xs text-red-600">{editError}</p>}
+                                <div className="flex gap-2">
+                                  <Button type="submit" size="sm" disabled={saving}>
+                                    <Check className="mr-1 h-4 w-4" />
+                                    {saving ? "保存中..." : "保存"}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={cancelEdit}
+                                    disabled={saving}
+                                  >
+                                    キャンセル
+                                  </Button>
+                                </div>
+                              </form>
+                            ) : (
+                              <div className="flex items-start gap-1">
+                                <p className="font-medium text-gray-900">{s.title}</p>
+                                <button
+                                  type="button"
+                                  onClick={() => startEdit(s)}
+                                  className="shrink-0 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                                  aria-label="研修名を編集"
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </button>
+                              </div>
+                            )}
                             {cat && (
                               <span
                                 className="mt-0.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-medium text-white"
